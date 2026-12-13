@@ -1,0 +1,305 @@
+<!doctype html><meta charset="utf-8" /><title>Orbit Drive</title
+><meta name="viewport" content="width=device-width, initial-scale=1" /><style>
+  [hidden] {
+    display: none !important;
+  }
+  article {
+    max-height: 93vh;
+    overflow: auto;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #050914;
+    color: white;
+    font: 14px system-ui;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+  button,
+  input,
+  select {
+    cursor: pointer;
+    background: #16212bcf;
+    color: white;
+    font: inherit;
+    border: 1px solid #ffffff36;
+    border-radius: 9px;
+    padding: 10px 14px;
+  }
+  button:hover {
+    background: #405260;
+  }
+  aside,
+  section,
+  footer,
+  header,
+  article {
+    position: fixed;
+    z-index: 2;
+    background: #091018d9;
+    backdrop-filter: blur(14px);
+    border: 1px solid #ffffff2b;
+    padding: 16px;
+    border-radius: 16px;
+  }
+  header {
+    top: 22px;
+    left: 24px;
+    padding: 0;
+  }
+  aside {
+    bottom: 24px;
+    left: 24px;
+    cursor: pointer;
+  }
+  footer {
+    right: 24px;
+    bottom: 24px;
+    min-width: 184px;
+  }
+  b {
+    color: #ffcf42;
+  }
+  strong {
+    font: bold italic 52px system-ui;
+  }
+  small {
+    font: 12px monospace;
+    letter-spacing: 1px;
+    color: #ccd5de;
+  }
+  #bar {
+    height: 4px;
+    background: #ffca30;
+    margin-top: 8px;
+  }
+  article {
+    right: 20px;
+    top: 20px;
+    max-width: 330px;
+    line-height: 2;
+  }
+  section {
+    top: 3vh;
+    left: 3vw;
+    width: min(318px, 42vw);
+    max-height: 94vh;
+    overflow: auto;
+  }
+  section button,
+  section input {
+    display: block;
+    width: 100%;
+    margin: 5px 0;
+    text-align: left;
+  }
+  h2 {
+    margin: 4px 0 16px;
+  }
+  #go {
+    background: #ffcb35;
+    color: black;
+    font-weight: bold;
+    text-align: center;
+  }
+  #go:disabled {
+    opacity: 0.5;
+  }
+  #mini {
+    margin-bottom: 9px;
+    border-radius: 9px;
+  }
+  #details {
+    white-space: pre-line;
+    line-height: 1.6;
+  }
+  #msg {
+    position: fixed;
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #121c29;
+    padding: 12px;
+    border-radius: 12px;
+    z-index: 5;
+  }
+  #hud {
+    font-family: Inter, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  #hud header {
+    top: 18px;
+    left: 18px;
+    display: flex;
+    gap: 6px;
+    border: none;
+    background: none;
+    backdrop-filter: none;
+  }
+  #hud header button {
+    font-weight: 600;
+    font-size: 12px;
+    padding: 8px 13px;
+    background: #111b26cf;
+    border: 1px solid #fff3;
+    border-radius: 20px;
+  }
+  #hud aside {
+    padding: 5px;
+    width: 191px;
+    background: #101822dd;
+    bottom: 19px;
+    left: 19px;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px #0003;
+  }
+  #mini {
+    margin: 0;
+    width: 179px;
+    height: 97px;
+  }
+  #place {
+    display: block;
+    color: white;
+    padding: 7px 7px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #place:before {
+    content: "◆";
+    color: #ffd449;
+    margin-right: 8px;
+    font-size: 10px;
+  }
+  #details {
+    padding: 6px;
+    font-size: 11px;
+  }
+  #hud footer {
+    background: radial-gradient(
+      ellipse at 50% 70%,
+      #05090de8,
+      #0b1421b5 63%,
+      transparent 71%
+    );
+    border: none;
+    backdrop-filter: none;
+    padding: 0;
+    width: 202px;
+    height: 154px;
+    bottom: 10px;
+    right: 13px;
+    text-align: center;
+    min-width: 0;
+  }
+  #tach {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+  }
+  #speed {
+    font: italic 700 52px/1 system-ui;
+    letter-spacing: -3px;
+    display: block;
+    margin: 54px auto 3px;
+    text-shadow: 0 2px 6px #000;
+  }
+  #gear {
+    position: absolute;
+    left: 24px;
+    bottom: 24px;
+    font: italic 700 23px system-ui;
+  }
+  #rpm {
+    display: block;
+    font: 10px system-ui;
+    color: #e3e7ed;
+    margin-top: 3px;
+  }
+  #hud footer small {
+    font: bold 10px system-ui;
+    letter-spacing: 2px;
+  }
+  @media (max-width: 600px) {
+    #hud aside,
+    #hud footer {
+      transform: scale(0.76);
+      transform-origin: bottom left;
+    }
+    #hud footer {
+      transform-origin: bottom right;
+    }
+  }
+</style>
+<div id="msg">Loading Orbit Drive…</div>
+<div id="hud">
+  <header>
+    <button id="map">M　 Globe</button> <button id="help">Controls　?</button>
+  </header>
+  <aside id="info">
+    <canvas id="mini" width="358" height="194"></canvas><b id="place"></b>
+    <div id="details" hidden></div>
+  </aside>
+  <footer>
+    <canvas id="tach" width="404" height="308"></canvas><b id="gear"></b
+    ><strong id="speed">0</strong><small>KM/H</small><span id="rpm"></span>
+  </footer>
+</div>
+<article hidden id="menu">
+  <b>ORBIT DRIVE　 /　 PAUSED</b><br />WASD or arrows　 Drive & brake<br />Space　
+  Handbrake　 R　 Recover<br />C　 Camera　 B　 Look back<br />E　 Doors　 L　
+  Lights　 M　 Globe<br />Drag to orbit in inspection view<br />Weather
+  <select id="weather">
+    <option>Clear</option>
+    <option>Overcast</option>
+    <option>Rain</option></select
+  ><br />Local hour
+  <input type="range" id="hour" min="0" max="23" value="17" /><br />Field of
+  view
+  <input type="range" min="45" max="90" value="62" id="fov" /><br />Resolution
+  <select aria-label="Resolution scale" id="res">
+    <option>1</option>
+    <option>0.75</option>
+    <option>0.5</option>
+    <option>1.5</option></select
+  ><br /><label
+    ><input type="checkbox" id="reflect" checked />Water reflections</label
+  ><br /><label><input type="checkbox" id="utc" />Keep UTC on trips</label
+  ><br /><label><input type="checkbox" id="stable" checked />Level camera</label
+  ><br /><label><input id="cap" type="checkbox" />30 fps</label>
+  <label><input type="checkbox" id="perf" />Stats</label><br />
+  <button id="balanced">Balanced</button>
+  <button id="detail">High detail</button>
+  <hr />
+  <button id="resume">Resume　 Esc</button>
+</article>
+<section hidden id="panel">
+  <button id="back">←　Return to car</button>
+  <h2>Explore Earth</h2>
+  <input
+    placeholder="City or latitude, longitude"
+    aria-label="Find a city or coordinates"
+    id="query"
+  />
+  <div id="results"></div>
+  <p id="target"></p>
+  <button hidden id="near"></button> <button id="go">Drive here　→</button
+  ><button id="save">☆　Save pin</button><small>FEATURED TRIPS</small>
+  <div id="trips"></div>
+  <small>SAVED</small>
+  <div id="saved"></div>
+  <small>RECENT TRIPS</small>
+  <div id="recent"></div>
+  <p>Drag to rotate, scroll to zoom, click to drop a pin.</p>
+</section>
+<small style="position: fixed; top: 20px; right: 20px" id="stats"></small>
+<script type="module" src="/main.ts"></script>

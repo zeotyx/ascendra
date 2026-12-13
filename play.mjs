@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+let browser = await chromium.launch({
+  args: [
+    ...(process.env.NATIVE?["--enable-unsafe-webgpu","--disable-vulkan-surface","--ignore-gpu-blocklist","--enable-features=Vulkan","--use-angle=vulkan","--disable-features=VulkanFromANGLE,DefaultANGLEVulkan"]:process.env.GPU
+      ? [
+          "--enable-unsafe-webgpu",
+          "--use-vulkan=swiftshader",
+          "--enable-features=Vulkan",
+          "--use-angle=vulkan",
+        ]
+      : []),
+    "--no-sandbox",
+    "--enable-unsafe-swiftshader",
+    "--disable-dev-shm-usage",
+  ],
+});
+try {
+  let page = await browser.newPage({ viewport: { width: process.env.FULL?1920:880, height:process.env.FULL?1080:500 } });
+  if (process.env.TRIP)
+    await page.addInitScript(
+      (l) => (localStorage.lastTrip = JSON.stringify(l)),
+      JSON.parse(process.env.TRIP),
+    );
+  await page.route("**/*", (r) =>
+    r.request().url().startsWith("http://127.0.0.1:4178/")
+      ? process.env.OFFLINE
+        ? r.fulfill({
+            path:
+              "dist" +
+              (new URL(r.request().url()).pathname === "/"
+                ? "/index.html"
+                : new URL(r.request().url()).pathname),
+          })
+        : r.continue()
+      : r.abort(),
+  );
+  page.on("pageerror", (e) => console.log(e.message));
+  page.on("console", (m) => {
+    if (m.type() != "warning") console.log(m.text().slice(0, 350));
+  });
+  if (process.env.STRESS)
+    await page.addInitScript(
+      () => (localStorage.viewPrefs = JSON.stringify({ res: "0.5" })),
+    );
+  await page.goto("http://127.0.0.1:4178/" + (process.env.GPU||process.env.NATIVE ? "" : "?gl"));
+  if(process.env.NATIVE)console.log(await page.evaluate(async()=>{let a=await navigator.gpu?.requestAdapter();return a?[a.info.vendor,a.info.architecture,a.info.description,a.info.isFallbackAdapter]:'No adapter'}))
+  let frame = async (n = 2) =>
+    page.evaluate(async (n) => {
+      while (n--) await new Promise(requestAnimationFrame);
+    }, n);
+  let shot = async (n) => {
+    await frame();
+    await page.screenshot({ path: "../shots/" + n + ".jpg", quality: 92 });
+    console.log(
+      n,
+      await page.evaluate(() => [
+        window.telemetry?.speed,
+        window.telemetry?.fps,
+        window.telemetry?.loc.name,
+      ]),
+    );
+  };
+  await page.waitForFunction(() => window.telemetry, null, { timeout: 45000 });
+  let key = (k) => page.keyboard.press(k);
+  if (process.env.STRESS) {
+    let read = () => page.evaluate(() => window.telemetry);
+    let input = async (k, n) => {
+      await page.keyboard.down(k);
+      await frame(n);
+      await page.keyboard.up(k);
+      await frame(2);
+      return read();
+    };
+    let a = await input("w", 7);
+    assert(a.speed > 0);
+    let b = await input("d", 3);
+    assert(b.h > 0);
+    let c = await input("Space", 10);
+    assert(c.speed < b.speed);
+    await key("r");
+    let d = await input("s", 6);
+    assert(d.v < 0);
+    console.log("Motion", a.speed, b.h, c.speed, d.v);
+    await key("r");
+    await key("m");
+    await page.fill("#query", "0,0");
+    await page.waitForSelector("#near", { timeout: 15000 });
+    assert(await page.isDisabled("#go"));
+    console.log(await page.innerText("#near"));
+    await page.fill("#query", "90,180");
+    await page.fill("#query", "Praha");
+    await page.waitForSelector("#go:enabled");
+    await page.click("#save");
+    await page.reload();
+    await page.waitForFunction(() => window.telemetry);
+    await key("m");
+    assert((await page.innerText("#saved")).includes("Prague"));
+    let cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < 20; i++) {
+      let k = [2, 3, 1, 0][i % 4];
+      await page.locator("#trips button").nth(k).click();
+      await page.click("#go");
+      await page.waitForFunction((k) => window.telemetry.loc.kind === k, k);
+      let t = await read();
+      assert.equal(t.speed, 0);
+      if (i % 4 === 3) {
+        await cdp.send("HeapProfiler.collectGarbage");
+        console.log(i + 1, await cdp.send("Runtime.getHeapUsage"));
+      }
+      await key("m");
+    }
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.TRAVEL) {
+    await page.keyboard.down("w");
+    await page.waitForTimeout(1000);
+    await frame(7);
+    await page.keyboard.up("w");
+    assert(await page.evaluate(() => window.telemetry.speed > 0));
+    await shot("drive");
+    await key("r");
+    for (let k of [1, 2, 3, 0]) {
+      await key("m");
+      await page.locator("#trips button").nth(k).click();
+      await page.click("#go");
+      await page.waitForFunction((k) => window.telemetry.loc.kind === k, k, {
+        timeout: 60000,
+      });
+      await page.waitForTimeout(1800);
+      await shot(["city", "bled", "tokyo", "desert"][k]);
+    }
+    await browser.close();
+    process.exit(0);
+  }
+  if(process.env.ROAD){
+await frame(20)
+await page.keyboard.down('w')
+const metrics=await page.evaluate(async()=>{
+let start=performance.now(),t=start,ms=[]
+while(window.telemetry.z> -3000 && t-start<90000){
+await new Promise(requestAnimationFrame);const n=performance.now();ms.push(n-t);t=n}
+ms.sort((a,b)=>a-b)
+return {meters:-window.telemetry.z,frames:ms.length,seconds:(t-start)/1000,fps:ms.length*1000/(t-start),p95:ms[Math.floor(ms.length*.95)],max:ms.at(-1),over50:ms.filter(n=>n>50).length}
+})
+console.log(metrics);assert(metrics.meters>=3000)
+await page.keyboard.up('w');await shot('distance')
+await browser.close();process.exit(0)}
+  if (process.env.BENCH) {
+    await frame(12);
+    let ms = await page.evaluate(async () => {
+      let start = performance.now();
+      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame);
+      return (performance.now() - start) / 60;
+    });
+    console.log(browser.version(), ms, 1000 / ms);
+    await shot(process.env.BASE);
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.VIEWS) {
+    await shot("prague");
+    await key("c");
+    await shot("cockpit");
+    await key("e");
+    await frame(3);await page.waitForTimeout(1000);
+    await shot("car");
+    await key("m");
+    await frame(6);await page.waitForTimeout(1200);
+    await shot("earth");
+    await browser.close();
+    process.exit(0);
+  }
+  await shot(process.env.BASE || "prague");
+  if (process.env.BASE) {
+    await browser.close();
+    process.exit(0);
+  }
+  await page.keyboard.down("w");
+  await frame(7);
+  await page.keyboard.up("w");
+  await shot("drive");
+  await key("r");
+  await key("c");
+  await shot("cockpit");
+  await key("e");
+  await shot("car");
+  await key("m");
+  await shot("earth");
+  for (let i of [1, 2, 3, 0]) {
+    await page.locator("#trips button").nth(i).click();
+    await page.click("#go");
+    await shot(["city", "bled", "tokyo", "desert"][i]);
+    await key("m");
+  }
+  await page.fill("#query", "0,0");
+  await page.waitForSelector("#go:disabled");
+  await shot("ocean");
+  await page.fill("#query", "Praha");
+  await page.click("#go");
+  await page.click("#info");
+  await shot("location");
+} finally {
+  await browser.close();
+}
