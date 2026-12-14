@@ -66,3 +66,6 @@ Street label data © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles
 The tram mesh, landmark board and night light masks are generated in this project. The rails use the same ODbL geometry credited above. No outside vehicle meshes, textures, fonts or recordings were added for these features.
 
 See [ASSET-MANIFEST.md](ASSET-MANIFEST.md) for additional CC0 scans, tree models, offline bakes and authors.
+
+## Smetanovo square and Prague quay
+Poly Haven CC0 materials by Rob Tuytel, [Yellow Brick](https://polyhaven.com/a/yellow_brick) and [Patterned Cobblestone](https://polyhaven.com/a/patterned_cobblestone). Local civic and setts textures include diffuse, OpenGL normal and packed AO/roughness/metallic channels. Smetanovo.blend and square.json are original models. Geometry uses the existing OpenStreetMap-derived local extracts under their existing attribution. [ČÚZK INSPIRE Buildings](https://geoportal.cuzk.gov.cz/Default.aspx?lng=EN&metadataID=CZ-00025712-CUZK_SERIES-MD_BU&mode=TextMeta&side=INSPIRE_dSady) was consulted for footprint verification. Reference photographs and third-party game content are excluded.

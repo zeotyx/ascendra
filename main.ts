@@ -1,4 +1,4 @@
-import {prepareSquare} from "./civic";
+import { prepareSquare } from "./civic";
 import { optics } from "./optics";
 import { streetLights, weather, precipitation } from "./climate";
 import { streetProbe } from "./probe";
@@ -177,13 +177,13 @@ async function start() {
   );
   let sky = new T.Mesh(new T.SphereGeometry(2900, 48, 32), skyMat);
   scene.add(sky);
-  const fittings=prepareSquare().catch(e=>console.warn(e));
+  const fittings = prepareSquare().catch((e) => console.warn(e));
   let [wheels, places, panels, grille] = await Promise.all(
     ["wheel", "places", "body", "grille"].map((x) =>
       fetch("/" + x + ".json").then((r) => r.json()),
     ),
   );
-  await Promise.all([planting,fittings]);
+  await Promise.all([planting, fittings]);
   let car = vehicle(wheels, { ...panels, grille });
   scene.add(car.root);
   const probe = streetProbe(renderer, sky, car);

@@ -112,6 +112,7 @@ export function bays(group, geometry, night) {
     return colors.get(hex);
   };
   function build({
+    allowRetail = true,
     x,
     z,
     a,
@@ -220,7 +221,7 @@ export function bays(group, geometry, night) {
     }
     for (let f = 0; f < floors; f++) {
       const y = base + f * level,
-        storefront = f === 0 && n >= 3 && id % 5 !== 0;
+        storefront = allowRetail && f === 0 && n >= 3 && id % 5 !== 0;
       const accent = historic && f === 1;
       if (f > 0) mould(0, len, y - 0.09, y + 0.034, 0.075, cornice);
       for (let k = 0; k < n; k++) {

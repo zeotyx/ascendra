@@ -15,6 +15,7 @@ try {
   await page.goto(vite.resolvedUrls.local[0] + "THREE-LICENSE.txt");
   const results = await page.evaluate(async () => {
     await (await import("/grove.ts")).prepareGrove();
+    await (await import("/civic.ts")).prepareSquare();
     const { world } = await import("/world.ts");
     const { loadCity } = await import("/network.mjs");
     const T = await import("/node_modules/three/build/three.webgpu.js");
