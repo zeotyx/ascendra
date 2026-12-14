@@ -154,8 +154,8 @@ export function vehicle(wheelData, panels) {
   coach("beam", white);
   coach("headlens", optics);
   coach("cover", optics);
-  coach("louvre", mat(0x161b22, 0.46, 0.24));
-  coach("quarter", mat(0x1b2531, 0.32, 0.1));
+  coach("louvre", mat(0x0e1319, 0.26, 0.32));
+  coach("quarter", mat(0x101b26, 0.46, 0.14));
   coach("ruby", red);
   coach("crystal", rev);
   coach("stop", red);

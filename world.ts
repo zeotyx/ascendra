@@ -150,6 +150,77 @@ function crown() {
   t.colorSpace = T.SRGBColorSpace;
   return t;
 }
+// A branch carries a loose spiral of small angled sprays. Their tips bend
+// away from the stem so the silhouette breaks up even from above.
+function sprayGeometry() {
+  const points = [],
+    tex = [],
+    indices = [];
+  for (let i = 0; i < 13; i++) {
+    const a = 2.399963 * i;
+    const h = (i + 0.5) / 13;
+    const radius = 0.268 * Math.sin(Math.PI * h) ** 0.65;
+    const width = 0.42 + 0.118 * Math.sin(13 * i);
+    const start = points.length / 3;
+    for (let row = 0; row < 3; row++) {
+      const v = row / 2;
+      for (let j = 0; j < 3; j++) {
+        const u = j / 2;
+        const lateral = (u - 0.5) * width;
+        const outward =
+          radius + (v - 0.5) * 0.156 - 0.063 * Math.abs(2 * u - 1);
+        points.push(
+          outward * Math.cos(a) - lateral * Math.sin(a),
+          0.63 * (h - 0.5) + 0.41 * (v - 0.5) - 0.07 * (2 * v - 1) ** 2,
+          outward * Math.sin(a) + lateral * Math.cos(a),
+        );
+        tex.push(u, v);
+        if (row && j) {
+          const q = start + row * 3 + j;
+          indices.push(q - 4, q - 3, q, q - 4, q, q - 1);
+        }
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(tex, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+function barkMap() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#cabfb0";
+  g.fillRect(0, 0, 256, 512);
+  let seed = 148;
+  const rand = () => (seed = Math.imul(seed, 48271) >>> 0) / 4294967296;
+  for (let i = 0; i < 3100; i++) {
+    const x = rand() * 256,
+      y = rand() * 512;
+    g.strokeStyle = i % 3 ? "#432d1b51" : "#fdfbe69c";
+    g.lineWidth = rand() * 2.2;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(
+      x + rand() * 6 - 3,
+      y + rand() * 30,
+      x + rand() * 6 - 3,
+      y + rand() * 61,
+    );
+    g.stroke();
+  }
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapT = T.RepeatWrapping;
+  map.repeat.y = 2;
+  return map;
+}
+const barkTexture = barkMap();
+
 const foliage = crown();
 const maps = [0, 1, 2, 3].map(pattern);
 let mirror: any;
@@ -226,7 +297,8 @@ export function world(
       style === "road" ||
       (style === "wall" && y < 11) ||
       (style === "plaster" && w > 10 && d > 8) ||
-      (style === "crown" && rot < 1)
+      (style === "crown" && rot < 1) ||
+      (style === "spray" && tilt === 0)
     )
       plan.push([x, z, w, d, style]);
     if (grade && style == "road") style = w > d ? "east" : "north";
@@ -250,7 +322,7 @@ export function world(
       // Location-derived variation keeps species and crown width stable on rebase.
       const narrow = Math.sin(x * 13 + z * 7) > 0.62;
       const width = lake ? 0.56 : narrow ? 0.59 : 0.92;
-      const bark = 0x564538;
+      const bark = 0x836953;
       const trunk = Math.max(0.19, h * 0.042);
       add(x, y + h * 0.32, z, trunk, h * 0.64, trunk, bark, "trunk");
       const near = !lake && Math.hypot(x - cx, z - cz) < (high ? 188 : 134);
@@ -280,27 +352,40 @@ export function world(
             -Math.atan2(radius, rise),
           );
           const size = h * (0.47 + 0.12 * Math.cos(theta + i) ** 2);
-          for (let t = 0; t < 3; t++)
-            add(
-              x + dx,
-              y + start + rise + size * 0.133,
-              z + dz,
-              size * width,
-              size,
-              0.001,
-              [0xffedb5, 0xcac995, 0xf1dfaf, 0xc6d4ad][i % 4],
-              "crown",
-              a + t * 1.047,
-              (t - 1) * 0.37,
-            );
+          add(
+            x + dx,
+            y + start + rise + size * 0.19,
+            z + dz,
+            size * width,
+            size,
+            size * width,
+            [0xffedb5, 0xcac995, 0xf1dfaf, 0xc6d4ad][i % 4],
+            "spray",
+            a,
+            0.28 * Math.cos(a),
+          );
         }
+      }
+      if (near) {
+        add(
+          x,
+          y + 0.94 * h,
+          z,
+          h * width * 0.74,
+          h * 0.61,
+          h * width * 0.74,
+          narrow ? 0xcbd6af : 0xfff0cc,
+          "spray",
+          x + z,
+        );
+        return;
       }
       for (let i = 0; i < 3; i++)
         add(
           x,
           y + h * 0.817,
           z,
-          h * width * (near ? 0.76 : 1),
+          h * width,
           h,
           0.001,
           narrow ? 0xcbd6af : 0xfff0cc,
@@ -930,19 +1015,21 @@ export function world(
     let entry = bank.get(style);
     if (!entry) {
       let g =
-        style === "trunk"
-          ? new T.CylinderGeometry(0.235, 0.57, 1, 9)
-          : style === "tyre"
-            ? new T.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2)
-            : style === "shell"
-              ? new RoundedBoxGeometry(1, 1, 1, 2, 0.17)
-              : style == "pine" || style == "crown"
-                ? new T.PlaneGeometry()
-                : style == "east"
-                  ? new T.BoxGeometry(1, 1, 1, 240, 1, 2)
-                  : style == "north"
-                    ? new T.BoxGeometry(1, 1, 1, 2, 1, 400)
-                    : ({ leaf, cone, stone }[style] || cube).clone();
+        style === "spray"
+          ? sprayGeometry()
+          : style === "trunk"
+            ? new T.CylinderGeometry(0.235, 0.57, 1, 9)
+            : style === "tyre"
+              ? new T.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2)
+              : style === "shell"
+                ? new RoundedBoxGeometry(1, 1, 1, 2, 0.17)
+                : style == "pine" || style == "crown"
+                  ? new T.PlaneGeometry()
+                  : style == "east"
+                    ? new T.BoxGeometry(1, 1, 1, 240, 1, 2)
+                    : style == "north"
+                      ? new T.BoxGeometry(1, 1, 1, 2, 1, 400)
+                      : ({ leaf, cone, stone }[style] || cube).clone();
 
       let m = new T.MeshStandardNodeMaterial({
         roughness: isRoad ? (wet ? 0.19 : 0.86) : 0.78,
@@ -980,7 +1067,11 @@ export function world(
           ),
         );
       }
-      if (style === "pine" || style === "crown") {
+      if (style === "trunk") {
+        m.map = barkTexture;
+        m.roughness = 0.96;
+      }
+      if (style === "pine" || style === "crown" || style === "spray") {
         m.map = style === "pine" ? fir : foliage;
         m.emissiveMap = m.map;
         m.emissive.setHex(night ? 0x111111 : 0x555742);
@@ -992,6 +1083,7 @@ export function world(
         style === "pine" ||
         style === "leaf" ||
         style === "cone" ||
+        style === "spray" ||
         style === "crown"
       ) {
         let flutter = sin(positionLocal.x.mul(1.3).add(time.mul(1.7))).mul(

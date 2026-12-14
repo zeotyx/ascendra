@@ -68,6 +68,11 @@ for s in (-1,1):
     patch('door'+str(s),rows,s<0)
     # Returned wheel wells, following the full wheel arc rather than a floating bead.
     for axle in [-1.33,1.33]:
+        # Return the vertical leg of each arch into the wheel housing.
+        for side in (-1,1):
+            t=axle+side*.381
+            grid('wells',5,4,lambda u,v:(s*lerp(.682,spline(t,1)-.012,u),
+                lerp(.134,.344,v),t+side*.002),s*side<0)
         ring=[]
         for i in range(83):
             a=pi*i/82;t=axle+.381*cos(a);w=spline(t,1)
@@ -86,6 +91,18 @@ for s in (-1,1):
         z=lerp(.522,1.78,t)
         return s*lerp(x,lerp(.951,.984,t),v),lerp(y,lerp(.797,.819,t),v)+.029*sin(v*pi)*(1-t),z-.113*v*(1-t)
     grid('buttress',27,14,flank,s<0)
+    # Skin the fixed quarter window directly on the sloping buttress. The
+    # former flat triangle sat inside the body and vanished in profile.
+    def quarter(u,v,offset):
+        x,y,z=flank(.015+.385*u,lerp(.095+.716*u,.929-.079*u,v))
+        return x+s*offset,y+offset*.75,z
+    grid('quarter',21,10,lambda u,v:quarter(u,v,.009),s<0)
+    for edge in range(4):
+        def trim(u,v):
+            t,w=[(u,.038*v),(1-.018*v,u),(u,1-.043*v),(.018*v,u)][edge]
+            return quarter(t,w,.012)
+        grid('frame',21,2,trim,s<0)
+
     grid('sail',22,5,lambda t,v:(s*lerp(lerp(.62,.67,t),lerp(.645,.931,t),v),lerp(1.149,.822,t)+.032*sin(t*pi)+.008*sin(v*pi),lerp(.521,1.78,t)),s<0)
     grid('wingduct',15,4,lambda t,v:(s*(.981+.022*t),.799+.048*t+.012*v,lerp(.5,1.29,t)),s<0)
     grid('wing',22,8,lambda u,v:(s*lerp(.862+.016*u,.986+.029*u,v),.832+.06*u+.019*sin(v*pi)-.012*v,lerp(.57,1.29,u)-.077*v),s<0)
@@ -175,14 +192,18 @@ for s in [-1,1]:
             grid('flute',8,1,lambda u,v:lamp(lerp(start,stop,u),.128+.116*i+v*.012,.024),s<0)
     grid('cover',26,10,lambda u,v:lamp(.012+.976*u,.032+.935*v,.027+.003*sin(pi*v)),s<0)
     # Quarter light, separate from the moving door.
-    grid('quarter',16,6,lambda u,v:(s*lerp(.979,.683+.211*u,v),lerp(.793,1.121-.298*u,v),lerp(.43,.949,u)+.012*v),s<0)
     # Curved high-level deck louvres.
 for i in range(6):
     def louvre(t,u):
         q=(i+u*1.13)/6.24
         x=(t*2-1)*(.606+.041*q)
-        return x,1.141-.277*q+.024*sin(pi*q)+.046*u+.011*sin(t*pi),.55+1.072*q+.028*sin(t*pi)
+        return x,1.141-.277*q+.024*sin(pi*q)+.038*u+.011*sin(t*pi),.55+1.072*q+.028*sin(t*pi)
     grid('louvre',22,4,louvre)
+    # Fold the exposed trailing edge back towards the glazed engine bay.
+    def folded(t,v):
+        x,y,z=louvre(t,1)
+        return x,y-.035*v,z+.003*sin(v*pi)-.007*v
+    grid('vent',22,3,folded)
 # Emergency and parking light cover at the trailing roof edge.
 grid('stop',20,2,lambda i,j:((i-.5)*.49,1.132+.019*j,.548+.005*sin(pi*i)))
 # Five deep-drawn round apertures in a forged alloy wheel face. Axis +X outboard.

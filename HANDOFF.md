@@ -8,6 +8,7 @@ Start with DEVELOPMENT_BACKLOG.md and CHANGELOG.md. Earlier notes below are hist
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P coachwork.py
 node assembly.mjs
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assembly.py -- "$PWD/Next.blend"
+blender -b --disable-autoexec Next.blend --python-exit-code 1 -P verify_assembly.py
 node motion.mjs
 ```
 
@@ -92,3 +93,5 @@ For matched WebGL captures with stepped animation timestamps, run `CHROMIUM=/usr
 Navigation now checks the mapped lane before enabling Drive here. Keep the async request counter checks on selection, cancellation and arrival. Retry tests use Node fetch mocks, the two-city browser round trip uses production files.
 
 Traffic transforms are released with their world. Five mesh templates are retained for reuse. Keep the queue and origin shift test when revising traffic.ts.
+
+Use Blender 4.3.2 or compatible. The exporter reopens the just-saved file in the background process because exporting the fresh scene in memory produced identity translations. Verify the GLB with verify_assembly.py in an independent background session.

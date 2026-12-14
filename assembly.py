@@ -62,4 +62,8 @@ if __name__=='__main__' and bpy.app.background:
     dest=pathlib.Path(sys.argv[-1]).resolve()
     assert dest.suffix=='.blend' and not dest.exists() and not dest.with_suffix('.glb').exists()
     bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)
+    # Blender 4.3 can export identity transforms for objects in the newly
+    # created scene. Reopen our own saved master in this background process.
+    bpy.ops.wm.open_mainfile(filepath=str(dest), load_ui=False, use_scripts=False)
+    bpy.context.view_layer.update()
     bpy.ops.export_scene.gltf(filepath=str(dest.with_suffix('.glb')),export_format='GLB',use_active_scene=True,export_animations=False)
