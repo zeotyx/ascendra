@@ -56,6 +56,65 @@ try {
     const t = await read();
     console.log(name, t.loc.name, t.mode, t.speed);
   };
+  if (process.env.SEARCH) {
+    await shot("prague");
+    assert.equal(await page.textContent("#street"), "Masarykovo nábřeží");
+    await key("m");
+    await page.fill("#query", "praha");
+    await page.fill("#query", "unknown destination xyz");
+    assert.ok(await page.isDisabled("#go"));
+    assert.ok(await page.isDisabled("#save"));
+    await page.fill("#query", "smetanovo nam");
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#go").disabled &&
+        !document.querySelector("#laneMap").hidden,
+      null,
+      { polling: 100 },
+    );
+    assert.match(await page.textContent("#target"), /Smetanovo náměstí/);
+    await shot("arrival");
+    await page.evaluate(() => document.querySelector("#save").click());
+    assert.match(await page.textContent("#saved"), /Smetanovo náměstí/);
+    await page.evaluate(() => document.querySelector("#go").click());
+    for (let i = 0; i < 30 && (await read()).loc.kind !== 4; i++) {
+      await page.waitForTimeout(100);
+      await advance(1600);
+    }
+    assert.equal((await read()).loc.kind, 4);
+    await shot("pardubice");
+    const start = await read();
+    await page.keyboard.down("w");
+    await page.keyboard.down("d");
+    for (let i = 0; i < 4; i++) await advance();
+    await page.keyboard.up("d");
+    await page.keyboard.up("w");
+    const moving = await read();
+    assert.ok(moving.speed > 0 && moving.h !== start.h);
+    await page.keyboard.down("s");
+    await advance();
+    await advance();
+    await advance();
+    await page.keyboard.up("s");
+    assert.ok((await read()).speed < moving.speed);
+    await key("r");
+    await advance();
+    assert.equal((await read()).speed, 0);
+    await key("Escape");
+    await page.evaluate(() => {
+      document.querySelector("#weather").value = "Rain";
+      document.querySelector("#hour").value = 22;
+      document
+        .querySelector("#hour")
+        .dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await key("Escape");
+    await key("l");
+    await shot("night");
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
   if (!process.env.TOURS) {
     await shot("road");
     await key("c");

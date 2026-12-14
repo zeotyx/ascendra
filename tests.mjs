@@ -302,3 +302,35 @@ test("traffic keeps position and paint across an origin shift and queues behind 
   assert.equal(start.color, end.color);
   assert.equal(next.children[0].geometry, group.children[0].geometry);
 });
+
+test("Czech labels match spawn headings and search stays within the extract", async () => {
+  const { streetIndex } = await import("./streets.mjs");
+  for (const [id, city, street] of [
+    [0, "Prague", "Masarykovo nábřeží"],
+    [4, "Pardubice", "Smetanovo náměstí"],
+  ]) {
+    const file = (ext) => fs.readFileSync("public/maps/" + id + ext);
+    const data = JSON.parse(file(".json"));
+    const n = network(data, new Int16Array(file(".bin").buffer));
+    const index = streetIndex(
+      JSON.parse(file("-streets.json")),
+      data.lat,
+      data.lon,
+      city,
+    );
+    const p = n.spawn();
+    assert.equal(index.nearby(p.x, p.z, p.h), street);
+    assert.equal(index.nearby(9999, -9999, p.h), "");
+    assert.ok(index.options.length > 180);
+    for (const [name, region, lat, lon] of index.options) {
+      assert.equal(region, city);
+      assert.ok(name);
+      assert.equal(resolveCity({ lat, lon }), id);
+    }
+    for (const dx of [-1640, 1640])
+      for (const dz of [-1640, 1640]) {
+        const q = n.spawn(dx, dz);
+        assert.ok(n.clear(q.x, q.z, q.h));
+      }
+  }
+});

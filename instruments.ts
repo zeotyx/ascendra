@@ -14,7 +14,7 @@ export function instruments(m, t, land, p, rpm) {
   for (let [x, z, w, d, k] of land.mini ? [] : land.plan) {
     if (Math.abs(x - p.x) > 140 + w / 2 || Math.abs(z - p.z) > 83 + d / 2)
       continue;
-    if (k === "crown") {
+    if (k === "crown" || k === "spray") {
       m.fillStyle = "#396055";
       m.beginPath();
       m.arc(x, z, 2.4, 0, Math.PI * 2);
@@ -41,16 +41,12 @@ export function instruments(m, t, land, p, rpm) {
   m.fill(arrow);
   m.restore();
   m.fillStyle = "#111b26dd";
-  m.fillRect(9, 8, 83, 32);
+  m.fillRect(9, 8, 99, 32);
   m.fillStyle = "white";
   m.font = "600 18px system-ui";
-  m.fillText(
-    "N  " +
-      (Math.round(((((p.h * 180) / Math.PI) % 360) + 360) % 360) % 360) +
-      "°",
-    15,
-    30,
-  );
+  const degrees = Math.round((((p.h * 180) / Math.PI) % 360) + 360) % 360;
+  const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  m.fillText(compass[Math.round(degrees / 45) % 8] + " " + degrees + "°", 15, 30);
   m.strokeStyle = "#fff";
   m.lineWidth = 2;
   m.beginPath();

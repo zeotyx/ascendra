@@ -6,7 +6,7 @@ Drive with WASD or arrows. S brakes and then reverses. Space applies the handbra
 
 ## Development
 
-From this directory with Node 26 run `npm ci`, `npm run check`, `npm test`, `npm run build`. The output is dist for root-level static hosting. For browser tests start `./Play-Orbit-Drive` with 4178 free and run `node play.mjs` with Playwright Chromium installed and a sibling shots directory. The script creates an isolated profile, restricts requests to loopback and writes JPEG captures. Build the launcher with `CGO_ENABLED=0 go build -ldflags="-s -w" -o Play-Orbit-Drive launch.go`.
+From this directory with Node 24.22.3 or 26 run `npm ci`, `npm run check`, `npm test`, `npm run build`. The output is dist for root-level static hosting. For browser tests start `./Play-Orbit-Drive` with 4178 free and run `node play.mjs` with Playwright Chromium installed and a sibling shots directory. The script creates an isolated profile, restricts requests to loopback and writes JPEG captures. Build the launcher with `CGO_ENABLED=0 go build -ldflags="-s -w" -o Play-Orbit-Drive launch.go`.
 
 Runtime assets are included. Regenerate wheels with `blender --factory-startup -b -P wheel.py`. Regenerate tables with `node prepare.mjs /path/to/OrbitDrive/WorldData`. Copy the supplied July JPEG to public/earth.jpg and use `magick public/earth.jpg -resize 1024 public/boot.jpg`.
 
@@ -16,7 +16,7 @@ NASA Visible Earth Blue Marble July (supplied JPEG and reduced boot texture). Na
 
 ## Graphics revision
 
-The packaged game requires no build tools. Orbit-Drive-Studio.blend is the editable vehicle assembly and Orbit-Drive-Studio.glb is its portable static counterpart. The browser uses baked panels, wheel and grille data and adds dynamic instruments and animation. Developer instructions are in HANDOFF.md.
+The packaged game requires no build tools. Overnight.blend is the editable vehicle assembly and Overnight.glb is its portable static counterpart. The browser uses baked panels, wheel and grille data and adds dynamic instruments and animation. Developer instructions are in HANDOFF.md.
 
 Optional asset rebuilds use `node assets.mjs` for Poly Haven and `node build-relief.mjs` for elevation tiles. They require a network connection. The actual game only reads local files. The world dataset is 1024 × 1024 signed metres in Web Mercator with polar clamping. Four regional 160 × 160 patches supply terrain context independently of the generated street profile.
 
@@ -24,7 +24,7 @@ Additional tests with the launcher running include `TRAVEL=1 node play.mjs` for 
 
 ## Czech streets
 
-Press M and choose Prague or Pardubice, then Drive here. Both featured city centres load offline street data, sloped terrain, footprint buildings, green space, water and local minimaps. Select a coordinate within 1.45 km on each axis of either anchor to start on a nearby mapped road. Each extract extends 1.68 km along each axis. The car stays within its road network. At the edge, turn back or choose another destination. The wider world retains generated roads. Ultra city detail is an additional checkbox in the pause menu. Select High first, then enable Ultra.
+Press M and choose Prague or Pardubice, then Drive here. Both featured city centres load offline street data, sloped terrain, footprint buildings, green space, water and local minimaps. Select a coordinate within 1.66 km on each axis of either anchor to start on a nearby mapped road. Each extract extends 1.68 km along each axis. The car stays within its road network. At the edge, turn back or choose another destination. The wider world retains generated roads. Enter at least three letters of a street name, for example smetanovo nam. Accents are optional. The north-up preview shows the requested pin and actual driving start. The 670 street results use local label segments, so check the preview at junctions.
 
 The overnight branch adds Overnight.blend and Overnight.glb. See HANDOFF.md for regeneration and DEVELOPMENT_BACKLOG.md for status.
 

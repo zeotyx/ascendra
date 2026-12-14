@@ -1,3 +1,5 @@
+import { arrivalMap } from "./town";
+import { streetIndex } from "./streets.mjs";
 import { cityFor, loadCity, laneOffset } from "./network.mjs";
 import { globe, localRelief, loadRegion } from "./relief";
 import * as T from "three/webgpu";
@@ -320,9 +322,29 @@ async function start() {
     good = false,
     night = false,
     wet = false;
+  const roads = new Map();
+  const streetOptions = [];
+  // Labels are optional and should never prevent a drive from loading.
+  await Promise.all(
+    [0, 4].map(async (kind) => {
+      try {
+        const [city, , lat, lon] = featured[kind];
+        const response = await fetch("/maps/" + kind + "-streets.json");
+        if (!response.ok) throw new Error(response.statusText);
+        const index = streetIndex(await response.json(), lat, lon, city);
+        roads.set(kind, index);
+      } catch (e) {
+        console.warn("Street names unavailable", kind, e);
+      }
+    }),
+  );
+  for (const k of [0, 4]) streetOptions.push(...(roads.get(k)?.options ?? []));
   let worker = new Worker(new URL("./geo.js", import.meta.url)),
     saved = JSON.parse(localStorage.pins || "[]");
   function select(a) {
+    mark.visible = true;
+    $("save").disabled = false;
+    $("laneMap").hidden = true;
     $("arrival").textContent = "Checking terrain…";
     selected = a.slice();
     lat = a[2];
@@ -395,11 +417,15 @@ async function start() {
             "No clear lane found. Select a different pin.";
           return;
         }
+        arrivalMap($("laneMap"), city.data, destination, lane);
+        const road = roads
+          .get(destination.kind)
+          ?.nearby(lane.x, lane.z, lane.h);
         const { metres, bearing } = laneOffset(destination, lane);
         $("arrival").textContent =
           metres < 2
-            ? "On a mapped road"
-            : `Mapped road · ${metres} m from pin · ${bearing}°`;
+            ? road || "On a mapped road"
+            : `${road || "Mapped road"} · ${metres} m from pin · ${bearing}°`;
       } else {
         $("arrival").textContent = "Generated road near this pin";
       }
@@ -468,7 +494,7 @@ async function start() {
       ? []
       : a.length == 2 && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180
         ? [["Pin", a.join(", "), ...a]]
-        : [...featured, ...places]
+        : [...featured, ...(q.length >= 3 ? streetOptions : []), ...places]
             .filter(
               (b) =>
                 norm(b[0]).startsWith(q) || (b[5] && norm(b[5]).startsWith(q)),
@@ -476,6 +502,14 @@ async function start() {
             .slice(0, 4);
     list("results", options);
     if (options.length) select(options[0]);
+    else {
+      req++;
+      mark.visible = false;
+      $("go").disabled = $("save").disabled = true;
+      $("near").hidden = $("laneMap").hidden = true;
+      $("target").textContent = q ? "No matching destination" : "Choose a destination";
+      $("arrival").textContent = "";
+    }
   };
   function rebuild() {
     let h = +$("hour").value;
@@ -570,7 +604,13 @@ async function start() {
         : null;
     if (loc) {
       recent = [
-        [loc.name, loc.country, loc.lat, loc.lon, loc.city ? 1 : 0],
+        [
+          loc.name,
+          loc.country,
+          loc.lat - (loc.dz ?? 0) / 111230,
+          loc.lon + (loc.dx ?? 0) / 71600,
+          loc.city ? 1 : 0,
+        ],
         ...recent.filter((a) => a[0] != loc.name),
       ].slice(0, 6);
       localStorage.recent = JSON.stringify(recent);
@@ -585,7 +625,9 @@ async function start() {
     $("weather").value = lights ? "Rain" : "Clear";
     rebuild();
     $("credit").hidden = !land.mini;
-    $("place").textContent = l.name + "  ·  " + l.country;
+    $("place").textContent = cityFor(l)
+      ? featured[l.kind][0] + "  ·  Czechia"
+      : l.name + "  ·  " + l.country;
     localStorage.lastTrip = JSON.stringify(l);
     toggle(false);
   }
@@ -1051,6 +1093,11 @@ async function start() {
       $("rpm").textContent = "  " + rpm + " rpm";
 
       let [y, x] = geo(loc.lat, loc.lon, p.x, p.z);
+      const street = land.mini
+        ? roads.get(loc.kind)?.nearby(p.x, p.z, p.h)
+        : "";
+      $("street").hidden = !street;
+      $("street").textContent = street || "";
       $("details").textContent = [
         y.toFixed(5) + "°, " + x.toFixed(5) + "°",
         Math.round((((p.h / D) % 360) + 360) % 360) +

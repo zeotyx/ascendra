@@ -4,3 +4,8 @@ Via OpenFreeMap and OpenMapTiles https://openfreemap.org/ https://openmaptiles.o
 The derived databases 0.json (Prague) and 4.json (Pardubice), including their corresponding -roofs.json files, are distributed under ODbL 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
 Independent 0.bin and 4.bin elevation grids from Mapzen Terrarium. See /TERRAIN-CREDITS.md.
+
+Street label segments in 0-streets.json and 4-streets.json are also derived
+from © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles under
+ODbL 1.0. Source edition 20261122_124456_pt, zoom 14, transportation_name.
+Rebuild with street_names.py from the source distribution.

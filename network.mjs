@@ -7,7 +7,7 @@ export function resolveCity(l) {
   ]) {
     let dx = (l.lon - lon) * 71600,
       dz = (lat - l.lat) * 111230;
-    if (Math.max(Math.abs(dx), Math.abs(dz)) < 1450) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) < 1660) {
       Object.assign(l, {
         kind,
         lat,

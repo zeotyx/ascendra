@@ -60,3 +60,5 @@ Map geometry © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles. See
 The overnight coachwork and generated assembly are original project geometry derived from the existing parametric model. No reference photo textures were added.
 
 The bark and leaf textures, canvas shop awnings, lighting and traffic details in this branch are procedural. No additional external data or asset downloads were used.
+
+Street label data © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles, ODbL 1.0. The optional generator street_names.py clips the transportation_name line layer to the existing extracts, converts to local metres, rounds to decimetres and removes identical segments. See [the database notice](public/maps/NOTICE.txt) and [OSM attribution](https://www.openstreetmap.org/copyright). No label artwork or map screenshots are used.

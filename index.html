@@ -173,6 +173,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  #street {
+    padding: 0 7px 5px;
+    font-size: 11px;
+    color: #d3dae2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #place:before {
     content: "◆";
     color: #ffd449;
@@ -269,7 +277,7 @@
     <button id="map">M　 Globe</button> <button id="help">Controls　?</button>
   </header>
   <aside id="info">
-    <canvas id="mini" width="358" height="194"></canvas><b id="place"></b>
+    <canvas id="mini" width="358" height="194"></canvas><b id="place"></b><div hidden id="street"></div>
     <div id="details" hidden></div>
   </aside>
   <footer>
@@ -315,12 +323,13 @@
   <button id="back">←　Return to car</button>
   <h2>Explore Earth</h2>
   <input
-    placeholder="City or latitude, longitude"
+    placeholder="City, Czech street or coordinates"
     aria-label="Find a city or coordinates"
     id="query"
   />
   <div id="results"></div>
   <p id="target"></p>
+  <canvas hidden id="laneMap" aria-label="Road preview with the requested pin and driving direction" width="568" height="180" style="width:100%;border-radius:8px"></canvas>
   <div id="arrival" role="status" style="color:#e6c982;margin:6px 0;font-size:13px"></div>
   <button hidden id="near"></button> <button id="go">Drive here　→</button
   ><button id="save">☆　Save pin</button><small>FEATURED TRIPS</small>

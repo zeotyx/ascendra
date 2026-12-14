@@ -65,7 +65,7 @@ function raster(data, x, z, span, n, mini = false) {
   ] as any) {
     ctx.fillStyle = color;
     for (const item of items) {
-      if (!mini && !intersects(item[1], [item[1]], x, z, span / 2)) continue;
+      if (!intersects(item[1], [item[1]], x, z, span / 2)) continue;
       footprint(ctx, item.slice(1));
     }
   }
@@ -79,8 +79,7 @@ function raster(data, x, z, span, n, mini = false) {
         ? "#000"
         : "#f00";
     for (let [w, , line] of data.r) {
-      if (!mini && !intersects(line, [line], x, z, span / 2 + w / 2 + 2))
-        continue;
+      if (!intersects(line, [line], x, z, span / 2 + w / 2 + 2)) continue;
       ctx.lineWidth = w + (edge ? (mini ? 1.5 : 3) : 0);
       ctx.beginPath();
       ctx.moveTo(line[0][0], line[0][1]);
@@ -90,6 +89,55 @@ function raster(data, x, z, span, n, mini = false) {
   }
   return c;
 }
+// North-up lane confirmation in map coordinates. Fit both the pin and
+// the actual spawn, even if a large river or block separates them.
+export function arrivalMap(canvas: HTMLCanvasElement, data, pin, pose) {
+  const px = pin.dx ?? 0,
+    pz = pin.dz ?? 0;
+  const x = (px + pose.x) * 0.5,
+    z = (pz + pose.z) * 0.5;
+  const w = canvas.width,
+    h = canvas.height;
+  const span = Math.max(
+    280,
+    Math.abs(px - pose.x) * 1.3,
+    ((Math.abs(pz - pose.z) * w) / h) * 1.35,
+  );
+  const c = canvas.getContext("2d");
+  const map = raster(data, x, z, span, w, true);
+  c.drawImage(map, 0, (h - w) / 2);
+  const u = w / 2 + ((px - x) * w) / span,
+    v = h / 2 + ((pz - z) * w) / span;
+  c.save();
+  c.strokeStyle = "#ffe278";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.arc(u, v, 10, 0, Math.PI * 2);
+  c.stroke();
+  c.setLineDash([5, 6]);
+  c.beginPath();
+  c.moveTo(u, v);
+  c.lineTo(w - u, h - v);
+  c.stroke();
+  c.restore();
+  c.save();
+  c.translate(w - u, h - v);
+  c.rotate(pose.h);
+  c.strokeStyle = "#0a1521";
+  c.lineWidth = 5;
+  c.fillStyle = "#ffcc32";
+  const arrow = new Path2D("M0 -19L13 14L0 9L-13 14Z");
+  c.stroke(arrow);
+  c.fill(arrow);
+  c.restore();
+  c.fillStyle = "#101b28dd";
+  c.fillRect(10, 10, 42, 38);
+  c.font = "bold 23px system-ui";
+  c.fillStyle = "white";
+  c.fillText("N", 22, 38);
+  canvas.hidden = false;
+}
+
 // A single active city owns the visible 4x4 grid. The 300 m boundaries
 // coincide with both the 20 m height samples and the 4 m terrain lattice.
 const groundTiles = new Map<string, ReturnType<typeof groundTile>>();
