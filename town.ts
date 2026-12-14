@@ -931,6 +931,24 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
           }
         }
   }
+  // The waterfront planting strip is inferred from photo 07. Follow the
+  // west rail, skipping crossings and existing structures.
+  if(data.lon===14.4142){
+    for(const line of data.tram){
+      for(let i=1;i<line.length;i++){
+        const [x,z]=line[i-1],[u,v]=line[i];
+        if(v<=z || Math.abs(x)>35 || Math.abs(z)>345 || Math.abs(u)>36)continue;
+        const len=Math.hypot(u-x,v-z);
+        for(let t=8;t<len-4;t+=14.6){
+          const X=x+(u-x)*t/len-7.9,Z=z+(v-z)*t/len;
+          if(distance(X,Z)>375 || valid(X,Z) || !net.clearance(X,Z,2.1))continue;
+          const y=height(X,Z);
+          tree(X,Z,y,1.21);
+          add(X,y+.021,Z,1.65,.04,1.65,0x493a2b,"box",Math.atan2(u-x,v-z));
+        }
+      }
+    }
+  }
   for (let line of data.tram)
     for (let i = 1; i < line.length; i++) {
       let [x, z] = line[i - 1],

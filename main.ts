@@ -1,3 +1,4 @@
+import { prepareGrove } from "./grove";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { arrivalMap } from "./town";
 import { streetIndex } from "./streets.mjs";
@@ -76,6 +77,7 @@ async function start() {
     space = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.045, 4000),
     orbit = new T.PerspectiveCamera(40, 1, 0.001, 80);
+  const planting=prepareGrove().catch(()=>console.warn("Using procedural fallback foliage"));
   let env = await new HDRLoader().loadAsync("/pbr/sky.hdr");
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
@@ -159,6 +161,7 @@ async function start() {
       fetch("/" + x + ".json").then((r) => r.json()),
     ),
   );
+  await planting;
   let car = vehicle(wheels, { ...panels, grille });
   scene.add(car.root);
   let oc = document.createElement("canvas");

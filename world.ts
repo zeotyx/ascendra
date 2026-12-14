@@ -1,13 +1,21 @@
+import { grove, botanicalGeometry } from "./grove";
 import { cityFor } from "./network.mjs";
 import { releaseGround, town } from "./town";
 import { localRelief } from "./relief";
-import { tileOrigin, surfaceMaterial, frontage, roadside } from "./district";
+import {
+  load,
+  tileOrigin,
+  surfaceMaterial,
+  frontage,
+  roadside,
+} from "./district";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three/webgpu";
 import {
   reflector,
   vec2,
   positionLocal,
+  normalMap,
   positionWorld,
   cameraViewMatrix,
   cameraPosition,
@@ -297,6 +305,9 @@ export function world(
       style === "road" ||
       (style === "wall" && y < 11) ||
       (style === "plaster" && w > 10 && d > 8) ||
+      style === "branchVolume" ||
+      style === "farCrown" ||
+      style.startsWith("alpine") ||
       (style === "crown" && rot < 1) ||
       (style === "spray" && tilt === 0)
     )
@@ -311,11 +322,90 @@ export function world(
     tmp.updateMatrix();
     a.push([tmp.matrix.clone(), new T.Color(color)]);
   }
+  function groundDetail(x, z) {
+    const distance = Math.min(
+      Math.abs(street(x)),
+      Math.abs(mod(z + 58, spacing)),
+    );
+    const edge = Math.min(1, Math.max(0, (distance - 7) / 56));
+    const bump =
+      Math.abs(
+        Math.sin(x * 0.042 + Math.sin(z * 0.054)) * Math.cos(z * 0.043),
+      ) *
+        5 +
+      Math.sin(x * 0.46 + z * 0.2) * 0.21;
+    return edge * bump;
+  }
+  function grassMaterial(m) {
+    const uv = positionWorld.add(tileOrigin).xz;
+    const albedo = load("meadow", "diff");
+    const detail = texture(albedo, uv.mul(0.33)).rgb;
+    const macro = texture(albedo, uv.yx.mul(0.028)).rgb;
+    const tint = macro.g.mul(3.9).add(0.52).clamp(0.65, 1.45);
+    m.colorNode = detail.mul(tint).mul(wet ? 0.76 : 1.28);
+    m.aoNode = texture(load("meadow", "arm"), uv.mul(0.33)).r;
+    m.normalNode = normalMap(
+      texture(load("meadow", "normal"), uv.mul(0.33)),
+      vec2(0.72, 0.72),
+    );
+    m.roughness = wet ? 0.69 : 0.96;
+    return m;
+  }
   function tree(x, z, y = 0, size = 1) {
     if (net) seed = (Math.round(x * 37) * 17171 + Math.round(z * 71)) | 0;
     let h = (4 + rand() * 5) * size;
     if (dry) {
       add(x, 0.43, z, 0.74, 0.54, 0.67, 0x89783c, "leaf");
+      return;
+    }
+    if (grove) {
+      if (grade) y += groundDetail(x, z) - 0.2;
+      const theta = x * 2.71 + z;
+      const near = Math.hypot(x - cx, z - cz) < (high ? 170 : 105);
+      const H = h * (net ? 1.32 : 1.55);
+      if (!net && (lake || Math.sin(theta) > 0.58)) {
+        const height = H * 1.52;
+        add(
+          x,
+          y,
+          z,
+          height,
+          height,
+          height,
+          0xffffff,
+          Math.cos(theta) > 0 ? "alpineA" : "alpineB",
+          theta,
+        );
+      } else {
+        const sy = H / 4.53,
+          sx = sy * (0.86 + 0.25 * Math.sin(theta));
+        const tint = [0xfff0cc, 0xd7e9c5, 0xf2e5ad, 0xdde8d0][
+          Math.floor(Math.abs(theta)) % 4
+        ];
+        if (near) add(x, y, z, sx, sy, sx, 0xffffff, "bole", theta);
+        else
+          add(
+            x,
+            y + 0.31 * H,
+            z,
+            0.037 * H,
+            0.62 * H,
+            0.037 * H,
+            0x715946,
+            "trunk",
+          );
+        add(
+          x,
+          y,
+          z,
+          sx,
+          sy,
+          sx,
+          tint,
+          near ? "branchVolume" : "farCrown",
+          theta,
+        );
+      }
       return;
     }
     if (Math.abs(cx - x) < 310 && Math.abs(cz - z) < 365) {
@@ -833,6 +923,35 @@ export function world(
         )
           tree(x, z);
       }
+    // Stable stands outside the road reservations. Keep open patches.
+    if (grove && !city && !dry && !lake) {
+      for (let i = Math.floor(cx / 43) - 9; i <= Math.floor(cx / 43) + 9; i++)
+        for (
+          let j = Math.floor(cz / 43) - 9;
+          j <= Math.floor(cz / 43) + 9;
+          j++
+        ) {
+          seed =
+            Math.imul(i + 1, 23131) ^
+            Math.imul(j + 77, 87117) ^
+            Math.round(loc.lon * 1000);
+          if (
+            Math.sin(i * 0.68 + loc.lat) + Math.cos(j * 0.81 - loc.lon) <
+            0.48
+          )
+            continue;
+          for (let k = 0; k < 14; k++) {
+            const x = i * 43 + rand() * 43,
+              z = j * 43 + rand() * 43;
+            if (
+              (!water || x > 9 || x < -span - 9) &&
+              Math.abs(street(x)) > 10 &&
+              !cross(x, z)
+            )
+              tree(x, z, 0, 0.68 + rand() * 0.63);
+          }
+        }
+    }
     for (let i = 0; i < 82; i++) {
       seed = ((i + 378) * 7873 + loc.lat * 839) | 0;
       let a = i * 2.4,
@@ -937,7 +1056,20 @@ export function world(
         for (let i = 0; i < 680; i++) {
           let a = rand() * Math.PI * 2,
             r = 25 + rand() * 55;
-          if (i < 110)
+          if (i < 110 && grove) {
+            let h = 6 + rand() * 8;
+            add(
+              x + Math.cos(a) * r * 0.45,
+              3,
+              z + Math.sin(a) * r * 0.24,
+              h,
+              h,
+              h,
+              0xffffff,
+              i % 2 ? "alpineA" : "alpineB",
+              a,
+            );
+          } else if (i < 110)
             add(
               x + Math.cos(a) * r * 0.45,
               4 + rand() * 2,
@@ -953,18 +1085,31 @@ export function world(
               Z = cz + rand() * 590 - 295;
             if (Math.abs(mod(Z + 58, spacing)) > 9) {
               let height = 6 + rand() * 12;
-              for (let j = 0; j < 3; j++)
+              if (grove)
                 add(
                   X,
-                  height / 2,
+                  0,
                   Z,
-                  height * 0.49,
                   height,
-                  0.01,
+                  height,
+                  height,
                   0xffffff,
-                  "pine",
-                  1.047 * j + X,
+                  X % 2 < 1 ? "alpineA" : "alpineB",
+                  X,
                 );
+              else
+                for (let j = 0; j < 3; j++)
+                  add(
+                    X,
+                    height / 2,
+                    Z,
+                    height * 0.49,
+                    height,
+                    0.01,
+                    0xffffff,
+                    "pine",
+                    1.047 * j + X,
+                  );
             }
           }
         }
@@ -1012,10 +1157,18 @@ export function world(
     }
     let isRoad = ["east", "north", "road"].includes(style);
     if (style === "soil" && grade) continue;
+    const botanical = [
+      "branchVolume",
+      "farCrown",
+      "alpineA",
+      "alpineB",
+      "bole",
+    ].includes(style);
     let entry = bank.get(style);
     if (!entry) {
-      let g =
-        style === "spray"
+      let g = botanical
+        ? botanicalGeometry(style)
+        : style === "spray"
           ? sprayGeometry()
           : style === "trunk"
             ? new T.CylinderGeometry(0.235, 0.57, 1, 9)
@@ -1042,6 +1195,7 @@ export function world(
           m.emissive.setHex(0x756253);
         }
       }
+      if (style === "soil" && !city && !dry) grassMaterial(m);
       if (isRoad || style == "pave") {
         surfaceMaterial(m, isRoad ? "road" : "pave", cx, cz, wet);
       }
@@ -1065,6 +1219,25 @@ export function world(
               .mul(Number(grade)),
             0,
           ),
+        );
+      }
+      if (style === "bole") {
+        m.map = grove.wood;
+        m.normalMap = grove.bark;
+        m.roughness = 0.92;
+      } else if (botanical) {
+        m.map = grove.atlas;
+        m.roughness = 0.96;
+        m.alphaTest = 0.19;
+        m.alphaToCoverage = true;
+        m.side = T.DoubleSide;
+        m.emissiveMap = grove.atlas;
+        m.emissive.setHex(night ? 0x1e2026 : 0xbec589);
+        const bend = positionLocal.y
+          .mul(style.startsWith("alpine") ? 0.075 : 0.013)
+          .mul(sin(time.mul(1.19).add(positionLocal.z.mul(0.37))));
+        m.positionNode = ((m.positionNode || positionLocal) as any).add(
+          vec3(bend, 0, bend.mul(0.34)),
         );
       }
       if (style === "trunk") {
@@ -1141,13 +1314,7 @@ export function world(
               Math.abs(mod(z + 58, spacing)),
             );
           let edge = Math.min(1, Math.max(0, (distance - 7) / 56));
-          let bump =
-            Math.abs(
-              Math.sin(x * 0.042 + Math.sin(z * 0.054)) * Math.cos(z * 0.043),
-            ) *
-              5 +
-            Math.sin(x * 0.46 + z * 0.2) * 0.21;
-          p.setY(i, height(x, z) - 0.13 + edge * bump);
+          p.setY(i, height(x, z) - 0.13 + groundDetail(x, z));
           let c = new T.Color(ground).multiplyScalar(
             0.62 + Math.sin(x * 4.12 + z * 2.7) * 0.084 + 0.25 * edge,
           );
@@ -1157,7 +1324,9 @@ export function world(
         g.computeVertexNormals();
         let mesh = new T.Mesh(
           g,
-          new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+          !city && !dry
+            ? grassMaterial(new T.MeshStandardNodeMaterial())
+            : new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
         );
         mesh.position.set(ix * 300, 0, iz * 300);
         mesh.receiveShadow = true;
