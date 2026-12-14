@@ -217,6 +217,70 @@ function terrain(net, group, cx, cz, wet, high, night) {
       groundTiles.delete(key);
     }
 }
+// One linear mask at two samples per metre. Shared border samples keep the
+// street profile continuous across patches. Red holds foundation occlusion,
+// green follows tyre paths, blue stores curb grit and gutter dampness.
+function streetProfile(net, cx, cz) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 608;
+  const g = c.getContext("2d");
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, 608, 608);
+  g.scale(2, 2);
+  g.translate(152 - cx, 152 - cz);
+  g.lineJoin = g.lineCap = "round";
+  g.globalCompositeOperation = "lighter";
+  for (const [, r, ...holes] of net.data.b) {
+    if (!intersects(r, [r], cx, cz, 163)) continue;
+    g.beginPath();
+    for (const ring of [r, ...holes]) {
+      g.moveTo(ring[0][0], ring[0][1]);
+      for (const [x, z] of ring) g.lineTo(x, z);
+      g.closePath();
+    }
+    for (const [width, weight] of [
+      [16, 23],
+      [9, 32],
+      [4, 47],
+      [1.8, 62],
+      [0.72, 89],
+    ]) {
+      g.strokeStyle = "rgb(" + weight + ",0,0)";
+      g.lineWidth = width;
+      g.stroke();
+    }
+  }
+  for (const { a, b, x, z, w, len, one } of net.edges) {
+    if (
+      Math.abs(x - cx) > 166 + len ||
+      Math.abs(z - cz) > 166 + len ||
+      len < 0.5
+    )
+      continue;
+    const line = (d, width, col) => {
+      g.strokeStyle = col;
+      g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(x - b * d, z + a * d);
+      g.lineTo(x - b * d + a * len, z + a * d + b * len);
+      g.stroke();
+    };
+    for (const s of [-1, 1]) {
+      const flank = s * w * 0.5;
+      line(flank, 1.96, "#00002c");
+      line(flank, 0.86, "#00006a");
+      line(flank, 0.41, "#00005e");
+      if (one && s < 0) continue;
+      const lane = one ? 0 : s * w * 0.225;
+      for (const r of [-0.8, 0.8]) {
+        line(lane + r, 1.14, "#003400");
+        line(lane + r, 0.52, "#009400");
+      }
+    }
+  }
+  return new T.CanvasTexture(c);
+}
+
 function groundTile(net, cx, cz, wet, high, night) {
   const size = 300;
   // Include adjacent texels for filtered reads at shared borders.
@@ -247,14 +311,41 @@ function groundTile(net, cx, cz, wet, high, night) {
   }
   const wave = sin(coord.x.mul(3).add(coord.y.mul(7)).add(time)).mul(0.035);
   // Shared world coordinates keep patches stable when the local origin moves.
-  const wear = texture(distress(), coord.div(22)).r;
-  const variation = texture(load("road", "diff"), coord.yx.mul(0.034)).r;
-  const deposit = variation.mul(1.7).add(0.82).clamp(0.84, 1.14);
-  const roadTint = wear.mul(deposit).mul(wet ? 0.49 : 0.79);
-  const diffuse = sample("diff").rgb.mul(mix(wet ? 0.91 : 1.38, roadTint, a));
+  const surface = streetProfile(net, cx, cz);
+  const relief = texture(
+    surface,
+    uv()
+      .mul(300 / 304)
+      .add(2 / 304),
+  );
+  const occlusion = relief.r.mul(-0.46).add(1);
+  const roadMap = load("road", "diff");
+  const wear = texture(distress(), coord.div(26)).r;
+  const broad = texture(roadMap, coord.yx.mul(0.011)).g;
+  const variation = texture(roadMap, coord.yx.mul(0.034)).r;
+  const grit = relief.b.mul(variation.mul(2.5).add(0.45)).clamp();
+  const tracks = relief.g.mul(variation.mul(1.3).add(0.68)).clamp();
+  const deposit = variation
+    .mul(1.8)
+    .add(broad.mul(2.1))
+    .add(0.54)
+    .clamp(0.65, 1.29);
+  const roadTint = wear
+    .mul(deposit)
+    .mul(tracks.mul(-0.24).add(1))
+    .mul(grit.mul(-0.44).add(1))
+    .mul(wet ? 0.405 : 0.695);
+  const diffuse = sample("diff")
+    .rgb.mul(mix(wet ? 0.94 : 1.24, roadTint, a))
+    .mul(mix(vec3(1), vec3(1.03, 0.96, 0.81), grit))
+    .mul(occlusion);
+  const ripples = texture(
+    load("road", "normal"),
+    coord.mul(0.011).add(vec2(time.mul(0.006), time.mul(0.003))),
+  ).rgb;
   m.colorNode = mix(
     mix(diffuse, diffuse.mul(vec3(0.24, 0.43, 0.105)), b),
-    vec3(0.029, 0.095, 0.113).add(wave),
+    vec3(0.023, 0.075, 0.09).add(wave.mul(0.26)),
     w,
   );
   const lightMap = night ? illumination(net, cx, cz) : null;
@@ -272,13 +363,24 @@ function groundTile(net, cx, cz, wet, high, night) {
       .mul(b.mul(-0.75).add(1));
   }
   const arm = sample("arm");
-  const rough = wet
-    ? arm.g.mul(mix(0.68, variation.mul(2.4).add(0.14), a)).clamp(0.105, 0.86)
-    : arm.g;
-  m.roughnessNode = mix(rough, 0.16, w);
-  m.metalnessNode = w.mul(0.46);
-  m.normalNode = normalMap(sample("normal"), vec2(0.73, 0.73));
-  m.aoNode = arm.r.pow(1.6);
+  const pools = wet
+    ? variation
+        .mul(3.2)
+        .add(broad.mul(1.8))
+        .add(grit.mul(0.42))
+        .smoothstep(0.59, 1.02)
+        .mul(a)
+    : a.mul(0);
+  const rough = arm.g.mul(tracks.mul(a).mul(-0.14).add(1)).mul(wet ? 0.69 : 1);
+  m.roughnessNode = mix(mix(rough, 0.088, pools), 0.115, w);
+  m.metalness = 0;
+  const surfaceNormal = mix(
+    sample("normal").rgb,
+    vec3(0.5, 0.5, 1),
+    pools.mul(0.92),
+  );
+  m.normalNode = normalMap(mix(surfaceNormal, ripples, w), vec2(0.65, 0.65));
+  m.aoNode = arm.r.pow(1.36).mul(occlusion);
   const g = new T.PlaneGeometry(size, size, 75, 75).rotateX(-Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++)
@@ -303,6 +405,7 @@ function groundTile(net, cx, cz, wet, high, night) {
     mesh,
     dispose() {
       lightMap?.dispose();
+      surface.dispose();
       mask.dispose();
       g.dispose();
       m.dispose();
@@ -922,6 +1025,24 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
             0.014,
             0x585756,
           );
+          if (i % 12 === 5 && distance(u, v) < 96) {
+            const drain = (t, d, width, len, y, col) =>
+              strip(
+                steel,
+                x + t * a,
+                z + t * b,
+                a,
+                b,
+                len,
+                off - side * d,
+                width,
+                y,
+                col,
+              );
+            drain(t - 0.31, 0.51, 0.388, 0.62, 0.027, 0x35312e);
+            for (let j = 0; j < 10; j++)
+              drain(t - 0.28 + j * 0.057, 0.51, 0.35, 0.022, 0.035, 0x797267);
+          }
           if (w > 5)
             strip(
               stone,
@@ -933,7 +1054,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
               off - side * 0.56,
               0.093,
               0.022,
-              0xd1cdbd,
+              i % 4 === 0 ? 0xaaa79c : 0xbebbaa,
             );
         }
       }
