@@ -957,6 +957,7 @@ async function start() {
   let firstSubmission = 0;
   function frame(now) {
     const frameStart = performance.now();
+    renderer.info.reset();
     if (interrupted) return;
     requestAnimationFrame(frame);
     let elapsed = prev ? Math.max(0.001, (now - prev) / 1000) : 0.016;

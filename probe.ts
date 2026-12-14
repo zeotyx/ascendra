@@ -40,6 +40,12 @@ export function streetProbe(renderer, sky, car) {
         if (m === car.reflective[0]) m.envMapIntensity = active ? 0.75 : 1.55;
         m.needsUpdate = true;
       }
+      for (const mesh of group.children)
+        if (mesh.material?.userData.pane) {
+          mesh.material.envMap = map;
+          mesh.material.envMapIntensity = active ? 0.74 : 1.2;
+          mesh.material.needsUpdate = true;
+        }
       if (!active) return;
       const p = [],
         uv = [],
@@ -82,10 +88,6 @@ export function streetProbe(renderer, sky, car) {
           new T.Float32BufferAttribute(arr, size),
         );
       for (const o of group.children) {
-        if (o.material?.userData.pane) {
-          o.material.envMap = map;
-          o.material.envMapIntensity = 0.74;
-        }
         if (!o.userData.canopy) continue;
         leaves.map = o.material.map;
         const copy = new T.InstancedMesh(o.geometry, leaves, o.count);

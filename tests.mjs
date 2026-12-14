@@ -360,3 +360,23 @@ test("Prague tram holds for the driver, tracks the grade and survives recenterin
   assert.ok(Math.max(...points) > 215 && Math.min(...points) < -180);
   assert.equal(tram({ data: { lon: 15.779 } }, next, 0, 0), undefined);
 });
+
+test("baked crown layers, fir views and stem attributes are complete", () => {
+  for (const [prefix, count] of [
+    ["layer", 9],
+    ["fir", 4],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const bytes = fs.readFileSync("public/trees/" + prefix + i + ".webp");
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+      assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
+    }
+  }
+  const stem = JSON.parse(fs.readFileSync("public/trees/stem.json"));
+  assert.equal(stem.length, 1471 * 3 * 8);
+  assert.ok(stem.every(Number.isFinite));
+  for (let i = 0; i < stem.length; i += 8)
+    assert.ok(
+      Math.abs(Math.hypot(stem[i + 3], stem[i + 4], stem[i + 5]) - 1) < 0.001,
+    );
+});

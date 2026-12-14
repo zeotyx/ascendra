@@ -143,6 +143,8 @@ export function arrivalMap(canvas: HTMLCanvasElement, data, pin, pose) {
 // coincide with both the 20 m height samples and the 4 m terrain lattice.
 const groundTiles = new Map<string, ReturnType<typeof groundTile>>();
 export function releaseGround() {
+  for (const cell of frontCells.values()) retire(cell);
+  frontCells.clear();
   for (const tile of groundTiles.values()) tile.dispose();
   groundTiles.clear();
 }
@@ -525,7 +527,31 @@ function geometry(group, mat, quads = false) {
       }
       g.setIndex(new T.BufferAttribute(idx, 1));
     }
-    g.computeVertexNormals();
+    // Facade panels are planar with unshared vertices. Their two triangles
+    // have the same normal. One cross per face avoids four attribute reads
+    // and a second pass through the complete street's index buffer.
+    const count = offset / 8,
+      stride = quads ? 4 : 3;
+    const normals = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += stride) {
+      const j = i * 8;
+      const ax = data[j + 8] - data[j],
+        ay = data[j + 9] - data[j + 1],
+        az = data[j + 10] - data[j + 2];
+      const bx = data[j + 16] - data[j],
+        by = data[j + 17] - data[j + 1],
+        bz = data[j + 18] - data[j + 2];
+      const nx = ay * bz - az * by,
+        ny = az * bx - ax * bz,
+        nz = ax * by - ay * bx;
+      const inverse = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      for (let k = i * 3; k < (i + stride) * 3; k += 3) {
+        normals[k] = nx * inverse;
+        normals[k + 1] = ny * inverse;
+        normals[k + 2] = nz * inverse;
+      }
+    }
+    g.setAttribute("normal", new T.BufferAttribute(normals, 3));
     const mesh = new T.Mesh(g, mat);
     mesh.castShadow = !mat.transparent;
     mesh.receiveShadow = true;
@@ -533,6 +559,98 @@ function geometry(group, mat, quads = false) {
   }
   return { point, finish };
 }
+// Cache only a bounded working set of facade cells. All geometry is in
+// cell coordinates, including window recesses. Instanced fittings are
+// replayed at their absolute city positions when the world origin moves.
+let cellFrame = 0;
+const frontCells = new Map<string, any>();
+function retire(cell) {
+  for (const mesh of cell.meshes) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+}
+function districtBays(group, cx, cz, night, high, add, city) {
+  cellFrame++;
+  const touched = new Set<string>();
+  const size = 60;
+  const fresh = [];
+  function select(X, Z) {
+    const x = Math.round(X / size) * size,
+      z = Math.round(Z / size) * size;
+    const dist = Math.hypot(x - cx, z - cz);
+    if (dist > (high ? 192 : 141)) return;
+    const tier = dist < 100 ? 0 : 1;
+    const key = [city, night, x, z, tier].join("/");
+    touched.add(key);
+    let cell = frontCells.get(key);
+    if (!cell) {
+      const section = new T.Group();
+      cell = {
+        x,
+        z,
+        pieces: [],
+        section,
+        detail: bays(
+          section,
+          (owner, mat) => geometry(owner, mat, true),
+          night,
+        ),
+      };
+      fresh.push(cell);
+      frontCells.set(key, cell);
+      cell.city = city;
+      cell.night = night;
+    }
+    cell.seen = cellFrame;
+    return cell;
+  }
+  function finish() {
+    for (const cell of fresh) {
+      cell.detail.finish();
+      cell.meshes = cell.section.children.slice();
+      cell.bytes = 0;
+      for (const mesh of cell.meshes) {
+        mesh.userData.reusable = true;
+        const g = mesh.geometry;
+        cell.bytes +=
+          g.attributes.position.array.byteLength +
+          g.attributes.normal.array.byteLength +
+          g.index.array.byteLength;
+      }
+      delete cell.detail;
+      delete cell.section;
+    }
+    // A quick U-turn reuses finished buffers. Drop inactive cells first,
+    // keeping the extra typed-array storage below 28 MiB.
+    let available = 28 * 1024 * 1024;
+    for (const [key, cell] of [...frontCells].sort(
+      (a, b) => b[1].seen - a[1].seen,
+    )) {
+      if (!touched.has(key)) {
+        if (
+          cell.city === city &&
+          cell.night === night &&
+          cell.bytes <= available &&
+          cellFrame - cell.seen <= 11
+        ) {
+          available -= cell.bytes;
+          continue;
+        }
+        frontCells.delete(key);
+        retire(cell);
+        continue;
+      }
+      for (const mesh of cell.meshes) {
+        mesh.position.set(cell.x - cx, 0, cell.z - cz);
+        group.add(mesh);
+      }
+      for (const args of cell.pieces) add(...args);
+    }
+  }
+  return { select, finish };
+}
+
 export function town(net, group, cx, cz, add, tree, night, wet, high) {
   const { data, height, valid } = net;
   group.userData.shells = [];
@@ -555,11 +673,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       roughness: 0.31,
     }),
   );
-  const frontage = bays(
-    group,
-    (group, mat) => geometry(group, mat, true),
-    night,
-  );
+  const frontage = districtBays(group, cx, cz, night, high, add, data.lon);
   const wall = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -726,33 +840,52 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
             rot,
           );
         }
-        let range = distance((x + u) / 2, (z + v) / 2);
-        if (
-          len >= 2.8 &&
-          h > 3 &&
-          level > 2.65 &&
-          range < (high ? 176 : 131) &&
-          ring === r
-        ) {
-          frontage.build({
-            x: x - cx,
-            z: z - cz,
-            a,
-            b,
-            side,
-            len,
-            base,
-            top,
-            bottom,
-            n,
-            level,
-            floors,
-            color,
-            id,
-            piece,
-            range,
-          });
-          continue;
+        if (len >= 2.8 && h > 3 && level > 2.65 && ring === r) {
+          const cell = frontage.select((x + u) / 2, (z + v) / 2);
+          if (cell) {
+            if (cell.detail) {
+              // A fixed distance band per cell guarantees identical
+              // geometry when a cached cell is revisited.
+              const range =
+                Math.hypot(cell.x - cx, cell.z - cz) < 100
+                  ? Math.min(
+                      87,
+                      Math.hypot((x + u) / 2 - cell.x, (z + v) / 2 - cell.z) *
+                        1.6,
+                    )
+                  : 110;
+              cell.detail.build({
+                x: x - cell.x,
+                z: z - cell.z,
+                a,
+                b,
+                side,
+                len,
+                base,
+                top,
+                bottom,
+                n,
+                level,
+                floors,
+                color,
+                id,
+                range,
+                piece: (t, y, d, w, h, l, c, k = "box") =>
+                  cell.pieces.push([
+                    x + t * a - b * d * side,
+                    y,
+                    z + t * b + a * d * side,
+                    w,
+                    h,
+                    l,
+                    c,
+                    k,
+                    rot,
+                  ]),
+              });
+            }
+            continue;
+          }
         }
         for (let [s, t] of [
           [0, 0],
