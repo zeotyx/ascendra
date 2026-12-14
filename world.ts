@@ -1069,7 +1069,7 @@ export function world(
     ...(net
       ? {
           tick: mapped.tick,
-          mini: mapped.mini,
+          mini: mapped.mini,clearance:net.clearance,
           height: net.height,
           clear: net.clear,
           elevation: net.elevation,

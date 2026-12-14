@@ -6,10 +6,10 @@ export function vehicle(wheelData, panels) {
     body = new T.Group();
   root.add(body);
   let paint = new T.MeshPhysicalMaterial({
-    color: 0xffc20a,
-    metalness: 0.26,
+    color: 0xffbf02,
+    metalness: 0.31,
     envMapIntensity: 1.55,
-    roughness: 0.185,
+    roughness: 0.205,
     clearcoat: 1,
     clearcoatRoughness: 0.078,
     side: T.DoubleSide,
@@ -27,7 +27,7 @@ export function vehicle(wheelData, panels) {
     glass = new T.MeshPhysicalMaterial({
       color: 0x273b4d,
       transparent: true,
-      opacity: 0.27,
+      opacity: 0.49,
       depthWrite: false,
       ior: 1.52,
       clearcoat: 1,
@@ -105,51 +105,44 @@ export function vehicle(wheelData, panels) {
     lens = mat(0x2d3946, 0.55, 0.09);
   red.roughness = 0.15;
   red.metalness = 0.25;
-  for (let i = -22; i <= 22; i++)
-    box(i * 0.019, 0.295, -2.304, 0.005, 0.16, 0.012, gun);
-  if (panels.grille) coach("grille", gun);
-  box(0, 0.408, 2.302, 0.44, 0.113, 0.016, black);
-  for (let i of [-1, 1])
-    box(i * 0.18, 0.443, 2.314, 0.014, 0.014, 0.009, silver);
-  box(0, 0.728, 2.236, 1.76, 0.033, 0.102, paint);
-  box(0, 0.136, -2.25, 1.58, 0.034, 0.107, gun);
-  box(0, 0.15, 0, 1.72, 0.09, 4.35, black);
-  box(0, 0.294, 2.28, 0.517, 0.052, 0.054, black);
-  for (let i = -3; i <= 3; i++)
-    box(i * 0.19, 0.132, 2.12, 0.021, 0.111, 0.42, black);
-  box(0, 0.735, 2.258, 1.71, 0.016, 0.035, black);
-  if (panels.bumper) {
-    coach("bumper", paint);
-    coach("surround", black);
-    coach("ruby", red);
-    coach("crystal", rev);
-  } else box(0, 0.424, 2.218, 1.78, 0.57, 0.104, paint);
-  box(0, 0.266, -2.236, 1.44, 0.248, 0.108, paint);
-  box(0, 0.301, -2.293, 0.886, 0.19, 0.02, black);
-  box(0, 0.597, 2.279, panels.bumper ? 0.97 : 1.837, 0.17, 0.028, black);
-  box(0, 0.414, 2.29, 0.505, 0.11, 0.015, white);
-  box(0, 0.182, 2.27, 0.94, 0.13, 0.06, black);
-  box(0, 1.111, 0.14, 1.31, 0.016, 0.78, black);
+  for(let key of ["lip","rocker","scoop","pillar","buttress","sail","wing","chin","rear"])coach(key,paint)
+  for(let key of ["wells","duct","wingduct","inlet","throat","lamptrim","scuttle","shut","seam"])coach(key,black)
+  coach("frame",rubber);coach("divider",rubber);coach("vent",black);coach("jamb",rubber);coach("splitter",paint)
+  coach("headbed",mat(0x12141a,.31,.25));coach("eyelid",silver);coach("optic",lens);coach("beam",white)
+  coach("headlens",glass)
+  coach("louvre",mat(0x161b22,.46,.24))
+  coach("quarter",mat(0x1b2531,.32,.1))
+  coach("ruby",red);coach("crystal",rev);coach("stop",red)
+  coach("flute",mat(0x91151c,.34,.18))
+  if(panels.grille)coach("grille",gun)
+  box(0,.596,2.288,.914,.126,.017,black)
+  box(0,.393,2.306,.49,.136,.013,gun)
+  box(0,.397,2.315,.438,.098,.007,mat(0xfaf9ee,.18,.32))
+  if(typeof document!=="undefined"){
+    let plate=document.createElement("canvas");plate.width=512;plate.height=116
+    let ctx=plate.getContext("2d");ctx.fillStyle="#ecece7";ctx.fillRect(0,0,512,116)
+    ctx.fillStyle="#1a3672";ctx.fillRect(0,0,42,116)
+    ctx.fillStyle="#fff";ctx.font="bold 21px sans-serif";ctx.fillText("CZ",6,103)
+    ctx.fillStyle="#11161b";ctx.font="bold 89px monospace";ctx.fillText("OD  0620",59,91)
+    let number=new T.CanvasTexture(plate);number.colorSpace=T.SRGBColorSpace
+    mesh(new T.PlaneGeometry(.443,.102),new T.MeshStandardMaterial({map:number}),0,.397,2.323)
+  }
+  box(-.199,.397,2.32,.031,.099,.009,mat(0x184887))
+  box(0,.19,2.25,.601,.142,.08,black)
+  box(0,.233,2.287,.475,.073,.03,black)
+  for(let i=-1;i<=1;i++)bead(Array.from({length:28},(_,j)=>{
+   let f=(j/27-.5)*1.9;return [.945*f,.132+.006*i,-2.319+.255*f**4]
+  }),.005,gun)
+  bead(Array.from({length:22},(_,j)=>{let f=j/21*1.25-.625;return [f,.76+.002*Math.cos(f*2),2.279-.224*(f/.97)**5*Math.sign(f)]}),.004,gun)
+  panel([[-.85,.19,.351],[.85,.19,.351],[.685,1.131,.51],[-.685,1.131,.51]],rubber)
+  box(0,.129,0,1.67,.055,4.35,black)
+  box(0,.267,-2.283,.839,.205,.034,black)
+  for(let j=-19;j<=19;j++)box(j*.021,.267,-2.302,.004,.191,.006,gun)
 
-  panel(
-    [
-      [-0.67, 1.13, 0.53],
-      [0.67, 1.13, 0.53],
-      [0.73, 0.82, 1.63],
-      [-0.73, 0.82, 1.63],
-    ],
-    black,
-  );
-  for (let i = 0; i < 9; i++)
-    box(
-      0,
-      1.11 - i * 0.032,
-      0.656 + i * 0.115,
-      1.23,
-      0.032,
-      0.087,
-      black,
-    ).rotation.x = 0.21;
+
+  box(0,1.12,.14,1.27,.018,.73,black)
+  panel([[-.65,1.135,.51],[.65,1.135,.51],[.692,.837,1.74],[-.692,.837,1.74]],black)
+  // Formed bucket backs terminate under the headrest.
   let wheels = [],
     doors = [],
     lights = [];
@@ -188,16 +181,6 @@ export function vehicle(wheelData, panels) {
       ],
       0.014,
       rubber,
-      door,
-    );
-    bead(
-      [
-        [0.017 * s, -0.203, 0.05],
-        [0.061 * s, -0.188, 0.7],
-        [0.061 * s, -0.173, 1.24],
-      ],
-      0.006,
-      gun,
       door,
     );
     panel(
@@ -239,177 +222,15 @@ export function vehicle(wheelData, panels) {
       0.275,
       door,
     ).scale.set(0.106, 0.042, 0.022);
-    bead(
-      [
-        [s * 0.455, 0.54, -2.02],
-        [s * 0.533, 0.635, -1.69],
-        [s * 0.617, 0.733, -1.17],
-      ],
-      0.0045,
-      gun,
-    );
-    bead(
-      [
-        [s * 0.45, 0.543, -2.02],
-        [s * 0.245, 0.542, -2.044],
-        [0, 0.538, -2.048],
-      ],
-      0.004,
-      gun,
-    );
-    for (let a of [-1, 1]) {
-      let points = Array.from({ length: 35 }, (_, i) => [
-        s * (a > 0 ? 1.011 : 0.987),
-        0.341 + 0.373 * Math.sin((i * Math.PI) / 34),
-        a * 1.33 + 0.373 * Math.cos((i * Math.PI) / 34),
-      ]);
-      bead(points, 0.012, paint);
-      bead(
-        points.map(([x, y, z]) => [x - s * 0.021, y - 0.017, z]),
-        0.021,
-        rubber,
-      );
+    bead([ [s*.91,.721,-.877],[s*.905,.708,-1.052],[s*.853,.732,-1.14]],.013,rubber)
+    for(let k=0;k<8;k++){
+      let f=.51+.048*k
+      bead(Array.from({length:6},(_,i)=>{let y=.191+i*.035;return [s*f*.945,y,-2.294+.255*f**4+.038*Math.sin(Math.PI*(y-.127)/.315)-.018]}),.003,gun)
     }
-
-    panel(
-      [
-        [s * 0.84, 0.736, -1.12],
-        [s * 0.901, 0.74, -1.05],
-        [s * 0.69, 1.16, -0.22],
-        [s * 0.63, 1.16, -0.26],
-      ],
-      paint,
-    );
-    panel(
-      [
-        [s * 0.65, 1.15, 0.42],
-        [s * 0.71, 1.13, 0.54],
-        [s * 0.975, 0.795, 1.79],
-        [s * 0.974, 0.8, 0.52],
-      ],
-      paint,
-    );
-    panel(
-      [
-        [s * 1.01, 0.71, 0.764],
-        [s * 1.021, 0.39, 0.887],
-        [s * 0.98, 0.173, 0.166],
-        [s * 0.995, 0.365, 0.34],
-      ],
-      black,
-    );
-    box(s * 0.958, 0.158, 0, 0.114, 0.084, 1.89, paint);
-    panel(
-      [
-        [s * 0.486, 0.549, -2.03],
-        [s * 0.828, 0.638, -2.03],
-        [s * 0.916, 0.763, -1.63],
-        [s * 0.63, 0.69, -1.64],
-      ],
-      black,
-    );
-    for (let j of [0, 1]) {
-      let x = s * (0.646 + j * 0.146);
-      mesh(
-        new T.SphereGeometry(0.065, 24, 14),
-        gun,
-        x,
-        0.653 + j * 0.035,
-        -1.843,
-      ).scale.set(1, 0.33, 1.32);
-      mesh(
-        new T.SphereGeometry(0.051, 24, 14),
-        lens,
-        x,
-        0.664 + j * 0.035,
-        -1.843,
-      ).scale.set(1, 0.38, 1.29);
-      mesh(
-        new T.TorusGeometry(0.041, 0.005, 7, 24),
-        white,
-        x,
-        0.672 + j * 0.035,
-        -1.846,
-      ).rotation.x = -1.24;
+    for(let j=0;j<7;j++){
+      bead(Array.from({length:10},(_,i)=>{let f=.52+.384*i/9;return [s*f*.97,.261+j*.037,2.28-.213*f**5+.027*Math.sin(Math.PI*(.131+j*.037)/.59)+.013]}),.004,rubber)
     }
-    panel(
-      [
-        [s * 0.484, 0.556, -2.03],
-        [s * 0.83, 0.646, -2.03],
-        [s * 0.92, 0.774, -1.63],
-        [s * 0.627, 0.698, -1.64],
-      ],
-      glass,
-    );
-    for (let k = -4; k <= 4; k++)
-      box(
-        s * 0.67 + k * 0.033,
-        0.289,
-        -2.302 + s * k * 0.006,
-        0.006,
-        0.14,
-        0.012,
-        gun,
-      );
-    if (!panels.bumper)
-      for (let k = 0; k < 6; k++)
-        box(0.704 * s, 0.56 + k * 0.019, 2.322, 0.35, 0.004, 0.005, red);
-    mesh(
-      new T.TorusGeometry(0.07, 0.009, 12, 40),
-      silver,
-      s * 0.088,
-      0.221,
-      2.366,
-    );
-
-    box(s * 0.669, 0.289, -2.266, 0.343, 0.17, 0.061, black).rotation.y =
-      -s * 0.18;
-    box(s * 0.696, 0.38, 2.292, 0.405, 0.243, 0.039, black).rotation.y =
-      s * 0.14;
-    if (panels.bumper) {
-      for (let j = 0; j < 4; j++) {
-        let x = 0.594 + j * 0.088;
-        box(
-          s * x,
-          0.608,
-          2.345 - 0.079 * (x / 0.95) ** 8,
-          0.011,
-          0.136,
-          0.009,
-          black,
-        );
-      }
-      for (let k = 0; k < 5; k++)
-        bead(
-          Array.from({ length: 10 }, (_, i) => {
-            let x = 0.61 + i * 0.033;
-            return [s * x, 0.565 + k * 0.022, 2.344 - 0.079 * (x / 0.95) ** 8];
-          }),
-          0.003,
-          red,
-        );
-    }
-    for (let i = 0; i < 7; i++)
-      box(
-        s * 0.696,
-        0.29 + 0.03 * i,
-        2.314,
-        0.38,
-        0.008,
-        0.01,
-        rubber,
-      ).rotation.y = s * 0.14;
-    if (!panels.bumper)
-      for (let i = 0; i < 4; i++)
-        box(
-          s * (0.55 + i * 0.094),
-          0.611,
-          2.303,
-          0.085,
-          0.119,
-          0.034,
-          i === 0 ? rev : red,
-        ).rotation.z = 0.22;
+    mesh(new T.TorusGeometry(.071,.008,12,44),silver,s*.088,.221,2.366)
     for (let m of [silver, black])
       mesh(
         new T.CylinderGeometry(
@@ -442,21 +263,12 @@ export function vehicle(wheelData, panels) {
         g.computeVertexNormals();
         mesh(g, i ? silver : rubber, 0, 0, 0, roll).scale.x = s;
       });
+      const [rim,indices]=panels.forged
+      const forged=new T.BufferGeometry()
+      forged.setAttribute("position",new T.Float32BufferAttribute(rim,3));forged.setIndex(indices);forged.computeVertexNormals()
+      mesh(forged,silver,0,0,0,roll).scale.x=s
       for (let j = 0; j < 5; j++) {
         let a = j * Math.PI * 0.4;
-        for (let b of [-1, 1]) {
-          let t = a + b * 0.104;
-          box(
-            s * 0.135,
-            Math.sin(t) * 0.12,
-            Math.cos(t) * 0.12,
-            0.029,
-            0.026,
-            0.186,
-            silver,
-            roll,
-          ).rotation.x = -t;
-        }
         mesh(
           new T.CylinderGeometry(0.008, 0.008, 0.016, 8),
           gun,
@@ -502,10 +314,12 @@ export function vehicle(wheelData, panels) {
         ).rotation.z = Math.PI / 2;
       box(0.119 * s, 0, 0.146, 0.042, 0.161, 0.062, mat(0xe22f14), pivot);
     }
-    box(s * 0.394, 0.788, 0.282, 0.471, 0.56, 0.165, black).rotation.x = 0.21;
+    mesh(new RoundedBoxGeometry(.471,.56,.165,5,.082),black,s*.394,.788,.282).rotation.x=.21;
+    for(let j of [-1,1])mesh(new T.SphereGeometry(1,22,12),rubber,s*.394+j*.176,.707,.16).scale.set(.059,.20,.11)
     box(s * 0.39, 0.97, 0.325, 0.28, 0.198, 0.104, rubber);
   }
-  box(0, 0.773, -0.682, 1.566, 0.113, 0.453, black);
+  mesh(new RoundedBoxGeometry(1.61,.156,.506,5,.075),rubber,0,.736,-.695)
+  bead([[-.743,.795,-.593],[-.38,.816,-.543],[0,.824,-.561],[.385,.811,-.553],[.747,.794,-.582]],.004,gun)
   box(0, 0.687, -0.14, 0.28, 0.235, 0.872, rubber);
   for (let a of [-0.68, -0.096, 0.091, 0.66]) {
     mesh(new T.TorusGeometry(0.045, 0.004, 6, 24), silver, a, 0.764, -0.447);
@@ -555,7 +369,8 @@ export function vehicle(wheelData, panels) {
       gun,
     );
   }
-  box(-0.38, 0.857, -0.516, 0.442, 0.214, 0.102, rubber);
+  mesh(new RoundedBoxGeometry(.45,.235,.193,6,.059),rubber,-.38,.853,-.545)
+  bead([[-.589,.821,-.457],[-.562,.93,-.466],[-.482,.961,-.464],[-.38,.972,-.461],[-.255,.965,-.468],[-.19,.924,-.47],[-.173,.821,-.459]],.013,black)
   let steering = mesh(
     new T.TorusGeometry(0.164, 0.019, 10, 40),
     black,
@@ -590,7 +405,7 @@ export function vehicle(wheelData, panels) {
         !obj.isMesh ||
         obj.children.length ||
         obj === steering ||
-        obj.material === glass
+        obj.material === glass || obj.material.map
       )
         continue;
       let a = parts.get(obj.material) || [];

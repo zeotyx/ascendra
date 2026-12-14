@@ -154,6 +154,22 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if(process.env.MODEL){
+    const tag=process.env.MODEL
+    const capture=async (name)=>{await frame(12);await shot(tag+'-'+name)}
+    await page.waitForTimeout(1000)
+    await capture('road')
+    for(let i=0;i<3;i++)await key('c')
+    await page.mouse.wheel(0,-195)
+    await capture('front')
+    await page.mouse.move(600,485);await page.mouse.down()
+    await page.mouse.move(322,453,{steps:10})
+    await capture('side')
+    await page.mouse.move(210,480,{steps:10});await page.mouse.up()
+    await capture('rear')
+    await key('e');await page.waitForTimeout(1250);await capture('open')
+    await browser.close();process.exit(0)
+  }
   if (process.env.CITIES) {
     const cdp = await page.context().newCDPSession(page);
     for (let k of [0, 4, 0]) {

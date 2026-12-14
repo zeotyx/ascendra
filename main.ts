@@ -113,12 +113,12 @@ async function start() {
   );
   let sky = new T.Mesh(new T.SphereGeometry(2900, 48, 32), skyMat);
   scene.add(sky);
-  let [wheels, places, panels, grille, fascia] = await Promise.all(
-    ["wheel", "places", "body", "grille", "fascia"].map((x) =>
+  let [wheels, places, panels, grille] = await Promise.all(
+    ["wheel", "places", "body", "grille"].map((x) =>
       fetch("/" + x + ".json").then((r) => r.json()),
     ),
   );
-  let car = vehicle(wheels, { ...panels, grille, ...fascia });
+  let car = vehicle(wheels, { ...panels, grille });
   scene.add(car.root);
   let oc = document.createElement("canvas");
   oc.width = oc.height = 128;
@@ -862,6 +862,17 @@ async function start() {
                 )
               : local(0.64, 1.86, 6.19),
     );
+    let zoomCorrection=1
+    if(land.clearance && (mode===3||mode===0||back)){
+      let delta=cam.position.clone().sub(car.root.position),span=delta.length()
+      for(let d=.55;d<span;d+=.14){
+        let t=d/span
+        if(land.clearance(p.x+delta.x*t,p.z+delta.z*t,.29))continue
+        cam.position.lerpVectors(local(0,.62,0),cam.position,t)
+        zoomCorrection=Math.min(1.8,1/t)
+        break
+      }
+    }
     cam.lookAt(
       back || mode == 3
         ? local(0, 0.61, 0)
@@ -880,7 +891,7 @@ async function start() {
     if (!$("stable").checked) cam.rotateZ(p.roll || 0);
     if (mode === 1) cam.near = 0.078;
     else cam.near = 0.045;
-    cam.fov = mode == 3 ? 42 : mode == 1 ? 78 : +$("fov").value;
+    cam.fov = mode == 3 ? 2*Math.atan(Math.tan(21*D)*zoomCorrection)/D : mode == 1 ? 78 : +$("fov").value;
     cam.updateProjectionMatrix();
     sky.position.copy(cam.position);
     sun.position.copy(dir.value).multiplyScalar(115).add(car.root.position);
