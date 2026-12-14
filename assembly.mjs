@@ -53,8 +53,8 @@ function walk(o, parent) {
   for (let child of o.children) walk(child, next);
 }
 walk(car.root, -1);
-mkdirSync("../../work/surf", { recursive: true });
-writeFileSync("../../work/surf/assembly.json", JSON.stringify(result));
+mkdirSync(".assembly", { recursive: true });
+writeFileSync(".assembly/assembly.json", JSON.stringify(result));
 console.log(
   result.length,
   result.reduce((sum, o) => sum + (o.tri?.length || 0), 0),

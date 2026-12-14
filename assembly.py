@@ -3,7 +3,7 @@ import bpy, json, pathlib, math
 from mathutils import Vector
 def assemble(root):
     root=pathlib.Path(root)
-    data=json.loads((root/'../../work/surf/assembly.json').read_text())
+    data=json.loads((root/'.assembly/assembly.json').read_text())
     tag='OD · Road GT'
     assert 40<len(data)<200 and not bpy.data.scenes.get(tag)
     studio=bpy.data.scenes.new(tag)

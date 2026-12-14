@@ -1,3 +1,16 @@
+# Overnight branch from 271f14a
+
+Start with DEVELOPMENT_BACKLOG.md and CHANGELOG.md. Earlier notes below are historical. The new editable master is Overnight.blend. Keep the prior Studio files for comparison. Regenerate from the project root with Blender 4.3.2 and Node 24.
+
+```sh
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P coachwork.py
+node assembly.mjs
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assembly.py -- "$PWD/Next.blend"
+node motion.mjs
+```
+
+Choose unused output names. Staging now lives in .assembly/. The geometry is inferred from photographs and has open skin boundaries. Motion sampling checks hinge and tire travel, not full mesh intersections. The game uses public/body.json with car.ts. Blender retains the static assembly without the live canvas graphics.
+
 # Orbit Drive · Road GT model checkpoint
 
 ## Cloud checkout

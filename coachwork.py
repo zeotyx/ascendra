@@ -30,13 +30,18 @@ def depth(t,f):
     return t+smooth((-t-1.82)/.474)*(.215*f**4+cap)-smooth((t-1.76)/.52)*(.186*f**5+cap)
 def crown(t,f):
     c=spline(t,2);h=spline(t,3)
-    return c+(h-c)*smooth(f/.89)+.011*(1-f*f)-.019*smooth((f-.91)/.09)
+    return c+(h-c)*smooth(f/.89)+.016*(1-f*f)-.019*smooth((f-.91)/.09)
 def skin(t,f,s):return (s*spline(t,1)*f,crown(t,f),depth(t,f))
 def shoulder(t,s):
     x,y,z=skin(t,1,s)
     d=abs(abs(t)-1.33)
     bottom=.344+sqrt(max(0,.381**2-d*d)) if d<=.381 else .127
-    return [(x*scl,lerp(bottom,y,k),z) for scl,k in [(.915,0),(.994,0),(.997,.014),(.999,.051),(1,.31),(1.002,.7),(1.002,.9),(1,1)]]
+    # Roll the shoulder into a convex flank, fading into the circular arch return.
+    blend=smooth((d-.381)/.16)*smooth((t+2.294)/.19)*smooth((2.28-t)/.19)
+    profile=[(.915,0,-.038),(.994,0,-.045),(.997,.014,-.042),(.999,.051,-.028),
+             (1,.23,-.014),(1,.42,-.01),(1.001,.53,-.006),(1.002,.59,.001),
+             (1.002,.76,.009),(1.001,.9,.008),(1,.971,.004),(1,1,0)]
+    return [(x*(scl+blend*bulge),lerp(bottom,y,k),z) for scl,k,bulge in profile]
 def longitudinal(a,b):
     # More support at wheel tangencies. A paired vertical return runs down to the sill.
     ts=[lerp(a,b,i/68) for i in range(69)]
@@ -59,14 +64,14 @@ for s in (-1,1):
     rows=[]
     for i in range(39):
         t=lerp(-.89,.394,i/38);x,y,z=skin(t,1,s)
-        rows.append([(x*f,h,z) for f,h in [(.917,.142),(.979,.142),(.989,.169),(.995,.246),(.998,.334),(1,.375),(1.003,.393),(1.007,.55),(1.004,y-.025),(1,y),( .979,y+.025),(.951,y+.032),(.925,y+.02)]])
+        rows.append([(x*f,h,z) for f,h in [(.917,.142),(.961,.142),(.975,.169),(.982,.246),(.988,.334),(.994,.375),(1.002,.393),(1.011,.55),(1.009,y-.066),(1.006,y-.025),(1,y),( .979,y+.025),(.951,y+.032),(.925,y+.02)]])
     patch('door'+str(s),rows,s<0)
     # Returned wheel wells, following the full wheel arc rather than a floating bead.
     for axle in [-1.33,1.33]:
         ring=[]
         for i in range(83):
             a=pi*i/82;t=axle+.381*cos(a);w=spline(t,1)
-            ring.append([(s*x,.344+r*sin(a),axle+r*cos(a)) for x,r in [(w*.994,.389),(w*1.001,.387),(w*1.002,.38),(w*.995,.375),(w-.039,.375)]])
+            ring.append([(s*x,.344+r*sin(a),axle+r*cos(a)) for x,r in [(w*.998,.403),(w*1.004,.393),(w*1.007,.385),(w*1.006,.38),(w*.995,.375),(w-.039,.375)]])
         patch('lip',ring,s<0)
         grid('wells',64,2,lambda i,j:(s*lerp(spline(axle+.381*cos(pi*i),1)-.034,.65,j),.344+.379*sin(pi*i),axle+.379*cos(pi*i)),s<0)
     # Sculpted rocker and the rising rear edge of the side air scoop.
@@ -107,17 +112,19 @@ def face(s,f,h,end):
     r=spline(t,1)
     if end:
         d=depth(t,f)+.027*sin(pi*(h-.13)/.59)-.018*smooth((.235-h)/.107)
+        # Stamped registration pocket, plus a soft runout at each corner.
+        d-=.045*smooth((.377-f)/.076)*smooth((h-.285)/.035)*smooth((.515-h)/.04)
     else:
         d=depth(t,f)+.038*sin(pi*(h-.127)/.315)
     return s*f*r,h,lerp(d,depth(t,f),smooth((f-.92)/.08))
 for end in [0,1]:
     t=2.28 if end else -2.294
     rows=[]
-    for i in range(-48,49):
-        s=-1 if i<0 else 1; f=abs(i)/48
+    for i in range(-64,65):
+        s=-1 if i<0 else 1; f=abs(i)/64
         y=crown(t,f)
         floor=.127+(.145*smooth((.33-f)/.12) if end else 0)
-        rows.append([face(s,f,lerp(floor,y,j),end) for j in [0,.015,.045,.086,.2,.4,.6,.81,.9,.962,.987,1]])
+        rows.append([face(s,f,lerp(floor,y,j),end) for j in sorted(set([0,.015,.045,.086,.2,.4,.6,.81,.9,.962,.987,1]+[k/32 for k in range(1,32)]))])
     patch('rear' if end else 'chin',rows,bool(end))
 # Bridge the scuttle and deck behind the doors, leaving the full glass outline.
 for s in [-1,1]:
@@ -166,6 +173,7 @@ for s in [-1,1]:
         grid(key,8,10,lambda u,v:lamp(lerp(start,stop,u),.058+.88*v,.019+.003*sin(u*pi)),s<0)
         for i in range(7):
             grid('flute',8,1,lambda u,v:lamp(lerp(start,stop,u),.128+.116*i+v*.012,.024),s<0)
+    grid('cover',26,10,lambda u,v:lamp(.012+.976*u,.032+.935*v,.027+.003*sin(pi*v)),s<0)
     # Quarter light, separate from the moving door.
     grid('quarter',16,6,lambda u,v:(s*lerp(.979,.683+.211*u,v),lerp(.793,1.121-.298*u,v),lerp(.43,.949,u)+.012*v),s<0)
     # Curved high-level deck louvres.

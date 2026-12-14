@@ -56,3 +56,5 @@ Mapzen Terrain Tiles via AWS Open Data, Terrarium elevation encoding converted t
 ## Czech centre maps and landmarks
 
 Map geometry © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles. See [the database notice](public/maps/NOTICE.txt) and https://www.openstreetmap.org/copyright. The JSON databases including roof triangles are available in the game under /maps/ and licensed under ODbL 1.0. Their source is the OpenFreeMap 20261122_124456_pt vector tile set at zoom 14. Height grids use independent Terrarium tiles at zoom 12. See public/TERRAIN-CREDITS.md. Standalone landmark treatments are original approximations of the mapped shapes. References include the [City of Prague tower inventory](https://virtualni.praha.eu/towers/the-sitkovska-water-tower), [Czech heritage catalogue](https://pamatkovykatalog.cz/sitkovska-vodarenska-vez-14757850) and [Pardubice municipal trail guide](https://pardubice.eu/data/files/2d/ebc/bfd1553773733fd73c1453fe84b894389fa/mestska-naucna-stezka-cj.pdf#page=9).
+
+The overnight coachwork and generated assembly are original project geometry derived from the existing parametric model. No reference photo textures were added.

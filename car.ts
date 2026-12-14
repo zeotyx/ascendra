@@ -8,12 +8,12 @@ export function vehicle(wheelData, panels) {
   body.name = "Sprung body";
   root.add(body);
   let paint = new T.MeshPhysicalMaterial({
-    color: 0xffbf02,
-    metalness: 0.31,
+    color: 0xffba04,
+    metalness: 0.21,
     envMapIntensity: 1.55,
-    roughness: 0.205,
+    roughness: 0.26,
     clearcoat: 1,
-    clearcoatRoughness: 0.078,
+    clearcoatRoughness: 0.062,
     side: T.DoubleSide,
   });
   const mat = (color, metalness = 0.1, roughness = 0.4) =>
@@ -27,24 +27,36 @@ export function vehicle(wheelData, panels) {
     silver = mat(0xb7bdc3, 0.84, 0.21),
     rubber = mat(0x1c1c20, 0, 0.86),
     glass = new T.MeshPhysicalMaterial({
-      color: 0x273b4d,
+      color: 0x304550,
       transparent: true,
-      opacity: 0.49,
+      opacity: 0.36,
       depthWrite: false,
       ior: 1.52,
       clearcoat: 1,
       roughness: 0.1,
-      metalness: 0.14,
+      metalness: 0.02,
       side: T.DoubleSide,
     }),
-    red = mat(0xab0910),
+    red = mat(0xc41317),
     white = mat(0xdfeaff),
-    rev = mat(0xb2b8a9);
+    rev = mat(0xd0cec5, 0.37, 0.17);
+  const optics = new T.MeshPhysicalMaterial({
+    color: 0xd7e2ee,
+    roughness: 0.055,
+    ior: 1.51,
+    clearcoat: 1,
+    transparent: true,
+    opacity: 0.19,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const graphite = mat(0x28272a, 0.56, 0.41);
+  const polished = mat(0xe4e7ed, 0.98, 0.065);
   function mesh(g, m, x = 0, y = 0, z = 0, parent: T.Object3D = body) {
     let o = new T.Mesh(g, m);
     o.position.set(x, y, z);
     parent.add(o);
-    o.castShadow = m !== glass;
+    o.castShadow = !m.transparent;
     o.receiveShadow = true;
     return o;
   }
@@ -140,7 +152,8 @@ export function vehicle(wheelData, panels) {
   coach("eyelid", silver);
   coach("optic", lens);
   coach("beam", white);
-  coach("headlens", glass);
+  coach("headlens", optics);
+  coach("cover", optics);
   coach("louvre", mat(0x161b22, 0.46, 0.24));
   coach("quarter", mat(0x1b2531, 0.32, 0.1));
   coach("ruby", red);
@@ -149,8 +162,8 @@ export function vehicle(wheelData, panels) {
   coach("flute", mat(0x91151c, 0.34, 0.18));
   if (panels.grille) coach("grille", gun);
   box(0, 0.596, 2.288, 0.914, 0.126, 0.017, black);
-  box(0, 0.393, 2.306, 0.49, 0.136, 0.013, gun);
-  box(0, 0.397, 2.315, 0.438, 0.098, 0.007, mat(0xfaf9ee, 0.18, 0.32));
+  box(0, 0.393, 2.269, 0.49, 0.136, 0.013, gun);
+  box(0, 0.397, 2.278, 0.438, 0.098, 0.007, mat(0xfaf9ee, 0.18, 0.32));
   if (typeof document !== "undefined") {
     let plate = document.createElement("canvas");
     plate.width = 512;
@@ -168,15 +181,19 @@ export function vehicle(wheelData, panels) {
     ctx.fillText("OD  0620", 59, 91);
     let number = new T.CanvasTexture(plate);
     number.colorSpace = T.SRGBColorSpace;
-    mesh(
+    const registration = mesh(
       new T.PlaneGeometry(0.443, 0.102),
       new T.MeshStandardMaterial({ map: number }),
       0,
       0.397,
-      2.323,
+      2.286,
     );
+    const front = registration.clone();
+    front.position.set(0, 0.276, -2.302);
+    front.rotation.y = Math.PI;
+    body.add(front);
   }
-  box(-0.199, 0.397, 2.32, 0.031, 0.099, 0.009, mat(0x184887));
+  box(-0.199, 0.397, 2.283, 0.031, 0.099, 0.009, mat(0x184887));
   box(0, 0.19, 2.25, 0.601, 0.142, 0.08, black);
   box(0, 0.233, 2.287, 0.475, 0.073, 0.03, black);
   for (let i = -1; i <= 1; i++)
@@ -210,9 +227,17 @@ export function vehicle(wheelData, panels) {
     rubber,
   );
   box(0, 0.129, 0, 1.67, 0.055, 4.35, black);
-  box(0, 0.267, -2.283, 0.839, 0.205, 0.034, black);
-  for (let j = -19; j <= 19; j++)
-    box(j * 0.021, 0.267, -2.302, 0.004, 0.191, 0.006, gun);
+  // Early coupe has a painted central plinth between two corner intakes.
+  mesh(
+    new RoundedBoxGeometry(0.82, 0.235, 0.102, 4, 0.043),
+    paint,
+    0,
+    0.27,
+    -2.241,
+  );
+  box(0, 0.276, -2.294, 0.481, 0.124, 0.013, graphite);
+  if (typeof document === "undefined")
+    box(0, 0.276, -2.302, 0.445, 0.102, 0.004, mat(0xfaf9ee));
 
   box(0, 1.12, 0.14, 1.27, 0.018, 0.73, black);
   panel(
@@ -342,12 +367,12 @@ export function vehicle(wheelData, panels) {
     ).scale.set(0.127, 0.055, 0.091);
     mesh(
       new T.SphereGeometry(1, 24, 16),
-      silver,
+      polished,
       0.16 * s,
       0.131,
       0.292,
       door,
-    ).scale.set(0.111, 0.046, 0.023);
+    ).scale.set(0.111, 0.043, 0.011);
     bead(
       [
         [s * 0.91, 0.721, -0.877],
@@ -392,26 +417,38 @@ export function vehicle(wheelData, panels) {
         rubber,
       );
     }
-    mesh(
-      new T.TorusGeometry(0.071, 0.008, 12, 44),
-      silver,
-      s * 0.088,
-      0.221,
-      2.366,
-    );
-    for (let m of [silver, black])
+    // Rolled tip, dark inner sleeve and recessed end cap. The axis points aft.
+    const tip = (profile: number[][], material: T.Material) => {
+      const curve = profile.map(([r, z]) => new T.Vector2(r, z));
       mesh(
-        new T.CylinderGeometry(
-          m === silver ? 0.077 : 0.061,
-          m === silver ? 0.077 : 0.061,
-          m === silver ? 0.162 : 0.17,
-          24,
-        ),
-        m,
-        s * 0.088,
+        new T.LatheGeometry(curve, 44),
+        material,
+        s * 0.085,
         0.221,
-        2.284,
+        0,
       ).rotation.x = Math.PI / 2;
+    };
+    tip(
+      [
+        [0.068, 2.284],
+        [0.076, 2.34],
+        [0.076, 2.36],
+        [0.074, 2.364],
+        [0.07, 2.365],
+        [0.066, 2.362],
+        [0.065, 2.354],
+      ],
+      silver,
+    );
+    tip(
+      [
+        [0.065, 2.354],
+        [0.061, 2.334],
+        [0.055, 2.296],
+      ],
+      graphite,
+    );
+    mesh(new T.CircleGeometry(0.056, 44), black, s * 0.085, 0.221, 2.296);
     let light = new T.SpotLight(0xfff4dd, 0, 90, 0.43, 0.52, 1.5);
     light.position.set(0.757 * s, 0.63, -2.05);
     light.target.position.set(s * 2, 0, -13);
@@ -501,6 +538,28 @@ export function vehicle(wheelData, panels) {
         0.707,
         0.16,
       ).scale.set(0.059, 0.2, 0.11);
+    // A stitched insert follows the tilted seat pad and its lower cushion.
+    for (const sign of [-1, 1]) {
+      const x = s * 0.393 + sign * 0.124;
+      bead(
+        [
+          [x, 0.548, 0.018],
+          [x, 0.714, 0.06],
+          [x, 0.912, 0.11],
+        ],
+        0.0016,
+        gun,
+      );
+      bead(
+        [
+          [x, 0.56, -0.244],
+          [x, 0.561, -0.114],
+          [x, 0.561, 0.007],
+        ],
+        0.0016,
+        gun,
+      );
+    }
     box(s * 0.39, 0.97, 0.325, 0.28, 0.198, 0.104, rubber);
   }
   mesh(
@@ -577,8 +636,8 @@ export function vehicle(wheelData, panels) {
           [a * 0.39 + j * 0.185, 0.79, 0.162],
           [a * 0.39 + j * 0.105, 1.038, 0.246],
         ],
-        0.007,
-        silver,
+        0.004,
+        gun,
       );
     box(a * 0.39, 0.495, -0.018, 0.43, 0.128, 0.536, black);
     box(a * 0.393, 0.732, 0.103, 0.371, 0.42, 0.072, rubber).rotation.x = 0.25;
@@ -749,7 +808,7 @@ export function vehicle(wheelData, panels) {
         !obj.isMesh ||
         obj.children.length ||
         obj === steering ||
-        obj.material === glass ||
+        obj.material.transparent ||
         obj.material.map
       )
         continue;

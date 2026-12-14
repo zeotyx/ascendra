@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 let browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM,
   args: [
     ...(process.env.NATIVE
       ? [
@@ -173,7 +174,7 @@ try {
   if (process.env.CABIN) {
     await frame(40);
     await key("c");
-    await frame(12);
+    await frame(process.env.QUICK ? 1 : 12);
     await shot("new-cockpit");
     await page.keyboard.down("w");
     await page.keyboard.down("d");
@@ -185,7 +186,7 @@ try {
   if (process.env.MODEL) {
     const tag = process.env.MODEL;
     const capture = async (name) => {
-      await frame(12);
+      await frame(process.env.QUICK ? 1 : 12);
       await shot(tag + "-" + name);
     };
     await page.waitForTimeout(1000);
@@ -195,9 +196,9 @@ try {
     await capture("front");
     await page.mouse.move(600, 485);
     await page.mouse.down();
-    await page.mouse.move(322, 453, { steps: 10 });
+    await page.mouse.move(322, 453, { steps: process.env.QUICK ? 1 : 10 });
     await capture("side");
-    await page.mouse.move(210, 480, { steps: 10 });
+    await page.mouse.move(210, 480, { steps: process.env.QUICK ? 1 : 10 });
     await page.mouse.up();
     await capture("rear");
     await key("e");
@@ -207,7 +208,7 @@ try {
     await page.waitForTimeout(1400);
     await page.mouse.move(210, 480);
     await page.mouse.down();
-    await page.mouse.move(715, 453, { steps: 10 });
+    await page.mouse.move(715, 453, { steps: process.env.QUICK ? 1 : 10 });
     await page.mouse.up();
     await capture("wall");
     assert.equal(verified.length, 3);
@@ -333,7 +334,7 @@ try {
     process.exit(0);
   }
   if (process.env.BENCH) {
-    await frame(12);
+    await frame(process.env.QUICK ? 1 : 12);
     let ms = await page.evaluate(async () => {
       let start = performance.now();
       for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame);
