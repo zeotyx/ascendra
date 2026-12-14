@@ -64,11 +64,19 @@ export function bays(group, geometry, night) {
       color: 0x9caec0,
       side: T.DoubleSide,
       roughness: 0.115,
-      metalness: 0.37,
+      metalness: 0.16,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.255,
       depthWrite: false,
-      envMapIntensity: 1.55,
+      envMapIntensity: 1.2,
+    }),
+  );
+  const lighting = geometry(
+    group,
+    new T.MeshBasicMaterial({
+      side: T.DoubleSide,
+      vertexColors: true,
+      toneMapped: false,
     }),
   );
   const signs = geometry(
@@ -109,7 +117,7 @@ export function bays(group, geometry, night) {
     const frame = tint(
       [0x4c3b2b, 0x443832, 0x273333, 0xe6dbbf, 0x364043][id % 5],
     );
-    const pigment = color.clone().multiplyScalar(1.47);
+    const pigment = color.clone().multiplyScalar(1.22);
     const q = len / n;
     const palace = historic && len > 8,
       entry = Math.floor(n / 2);
@@ -148,6 +156,22 @@ export function bays(group, geometry, night) {
       quad(trim, c, [t1, hi, d], [t2, hi, d], [t2, hi, 0], [t1, hi, 0]);
     }
     flat(plaster, pigment, 0, len, bottom, base);
+    if (historic) {
+      // A low dressed-stone course and a darker splash line.
+      for (let j = 0; j < n * 3; j++) {
+        const w = q / 3;
+        flat(
+          trim,
+          [0x948677, 0x9c9081, 0xa59a8a][(j + id) % 3],
+          j * w + 0.007,
+          (j + 1) * w - 0.007,
+          base - 0.39,
+          base + 0.12,
+          0.022,
+        );
+      }
+      flat(trim, 0x605850, 0, len, base - 0.06, base + 0.014, 0.025);
+    }
     for (let f = 0; f < floors; f++) {
       const y = base + f * level,
         storefront = f === 0 && n >= 3 && id % 5 !== 0;
@@ -170,7 +194,11 @@ export function bays(group, geometry, night) {
             : 0;
         let depth = wide ? 0.37 : 0.178,
           steps = rise ? 10 : 1;
-        let shade = night && (k + id * 3 + f * 7) % 4 === 0;
+        const seed = Math.abs(Math.sin(id * 41.7 + f * 13.2 + k * 71.9));
+        const shade =
+          night &&
+          (storefront ||
+            Math.sin(id * 9.8 + f * 135 + Math.floor(k / 2) * 63) > 0.35);
         let back = wide ? 1.27 : 0.66;
         flat(plaster, pigment, t - q / 2, l, y, y + level);
         flat(plaster, pigment, r, t + q / 2, y, y + level);
@@ -242,9 +270,9 @@ export function bays(group, geometry, night) {
           [l, low, -back],
         );
         flat(
-          trim,
+          shade ? lighting : trim,
           shade
-            ? 0xffcc89
+            ? 0xe4ac70
             : [0x192129, 0x383633, 0x242521, 0x15191e][(k + id + f) % 4],
           l,
           r,
@@ -297,21 +325,109 @@ export function bays(group, geometry, night) {
           piece(t, low + 0.93, -depth + 0.04, 0.063, 0.38, 0.096, 0xc3a571);
           piece(t, low - 0.054, 0.103, width + 0.25, 0.13, 0.61, 0xb0a897);
         } else {
-          for (let row = 0; row < 3; row++) {
-            const h = low + 0.26 + row * 0.49;
-            flat(trim, 0x785033, l, r, h, h + 0.047, -0.794);
-            for (let j = 0; j < 7; j++) {
-              let u = l + (width * (j + 0.5)) / 7;
-              flat(
-                trim,
-                [0xcea55d, 0x95684a, 0x534039, 0xb78452][(j + row + id) % 4],
-                u - width * 0.039,
-                u + width * 0.039,
-                h + 0.047,
-                h + 0.163 + 0.112 * Math.sin(1 + j) ** 2,
-                -0.81,
-              );
+          // Work behind the actual glazing. Step the stock forward from
+          // the back wall and leave alternate bays open for pendant lights.
+          const bakery = id % 8 === 1;
+          const rows = bakery ? 2 : 1 + ((id + k) % 3);
+          const wood = [0x815238, 0x44332a, 0x5b4535][id % 3];
+          const counter = low + 0.53;
+          flat(trim, wood, l, r, low, counter, -0.69);
+          mouldDisplay(counter, 0.071, 0xbaa98c);
+          function mouldDisplay(h, thick, color) {
+            flat(trim, color, l, r, h, h + thick, -0.64);
+            quad(
+              trim,
+              color,
+              [l, h + thick, -0.64],
+              [r, h + thick, -0.64],
+              [r, h + thick, -1.13],
+              [l, h + thick, -1.13],
+            );
+          }
+          for (let row = 0; row < rows; row++) {
+            const h = counter + row * 0.395;
+            if (h + 0.34 > spring) break;
+            if (row) mouldDisplay(h, 0.038, wood);
+            const count = bakery ? 5 : 6 + ((k + row) % 4);
+            const size = width / count;
+            for (let j = 0; j < count; j++) {
+              const u = l + size * (j + 0.5);
+              const variation = Math.sin(j * 41 + seed * 31 + row * 5);
+              if (variation < -0.77) continue;
+              const baseY = h + (row ? 0.038 : 0.071);
+              if (bakery) {
+                const radius = size * (0.32 + variation * 0.09);
+                for (let b = 0; b < 6; b++) {
+                  const rim = (i) => [
+                    u - radius * Math.cos((i * Math.PI) / 6),
+                    baseY + radius * 0.62 * Math.sin((i * Math.PI) / 6),
+                    -0.79,
+                  ];
+                  quad(
+                    trim,
+                    b < 3 ? 0xc47830 : 0xe5a44c,
+                    rim(b),
+                    rim(b + 1),
+                    [rim(b + 1)[0], baseY, -0.79],
+                    [rim(b)[0], baseY, -0.79],
+                  );
+                }
+              } else {
+                flat(
+                  trim,
+                  [0xc39863, 0x596852, 0x814237, 0xb8a086, 0x4c5860][
+                    (j + row + k) % 5
+                  ],
+                  u - size * 0.36,
+                  u + size * 0.36,
+                  baseY,
+                  baseY + 0.19 + variation * 0.081,
+                  -0.79,
+                );
+              }
             }
+          }
+          for (const u of [t - width * 0.24, t + width * 0.24]) {
+            const h = spring - 0.55 - seed * 0.19;
+            flat(trim, 0x292321, u - 0.009, u + 0.009, h, spring, -0.91);
+            quad(
+              trim,
+              wood,
+              [u - 0.164, h, -0.91],
+              [u + 0.164, h, -0.91],
+              [u + 0.056, h + 0.14, -0.91],
+              [u - 0.056, h + 0.14, -0.91],
+            );
+            flat(
+              lighting,
+              night ? 0xffdda2 : 0xffe6c6,
+              u - 0.124,
+              u + 0.124,
+              h - 0.034,
+              h,
+              -0.91,
+            );
+          }
+          // Retractable canvas over selected display bays, clear of the doorway.
+          if (historic && level > 3.16 && (id + k) % 3 !== 0) {
+            const cloth = [0x304c42, 0x783732, 0x3c4656, 0x665342][id % 4];
+            const h = Math.max(low + 2.01, spring - 0.21);
+            for (let j = 0; j < 13; j++) {
+              const a = l - 0.09 + ((width + 0.18) * j) / 13;
+              const b = a + (width + 0.18) / 13;
+              const c = j % 2 ? 0xe7d4af : cloth;
+              quad(
+                trim,
+                c,
+                [a, h, 0.92],
+                [b, h, 0.92],
+                [b, h + 0.44, 0.07],
+                [a, h + 0.44, 0.07],
+              );
+              flat(trim, c, a, b, h - 0.133, h, 0.92);
+            }
+            for (const u of [l, r])
+              piece(u, h - 0.03, 0.46, 0.031, 0.034, 0.91, 0x403b36);
           }
         }
         const rail = wide ? 0x2b302f : frame;
@@ -400,7 +516,7 @@ export function bays(group, geometry, night) {
   return {
     build,
     finish() {
-      for (let m of [plaster, trim, panes, signs]) m.finish();
+      for (let m of [plaster, trim, panes, signs, lighting]) m.finish();
     },
   };
 }

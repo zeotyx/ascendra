@@ -130,8 +130,8 @@ function crown() {
         );
     } else
       for (let i = 0; i < 32; i++) {
-        let shade = 18 + rand() * 25 + (420 - v) * 0.045;
-        b.fillStyle = "hsl(" + (65 + rand() * 26) + " 43% " + shade + "%)";
+        let shade = 15 + rand() * 24 + (420 - v) * 0.045;
+        b.fillStyle = "hsl(" + (76 + rand() * 29) + " 43% " + shade + "%)";
         b.beginPath();
         b.ellipse(
           u + rand() * 34 - 17,
@@ -145,7 +145,7 @@ function crown() {
         b.fill();
       }
   }
-  for (let i = -2; i <= 2; i++) branch(256, 497, i * 0.35, 100, 5);
+  for (let i = -2; i <= 2; i++) branch(256, 478, i * 0.34, 96, 5);
   let t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
@@ -246,54 +246,67 @@ export function world(
       add(x, 0.43, z, 0.74, 0.54, 0.67, 0x89783c, "leaf");
       return;
     }
-    if (!lake && Math.abs(cx - x) < 60 && Math.abs(cz - z) < 95) {
-      let theta = rand() * 6.28;
-      for (let b = 0; b < 8; b++) {
-        let a = theta + b * 2.4,
-          r = h * (0.12 + rand() * 0.16),
-          dx = Math.sin(a) * r,
-          dz = Math.cos(a) * r;
-        let angle = Math.atan2(r, h * 0.28);
-        add(
-          x + dx * 0.5,
-          y + h * (0.48 + b * 0.032),
-          z + dz * 0.5,
-          0.087,
-          Math.hypot(r, h * 0.28),
-          0.087,
-          0x49382b,
-          "box",
-          a - Math.PI / 2,
-          -angle,
-        );
-        for (let t = 0; t < 3; t++)
-          add(
-            x + dx,
-            y + h * (0.74 + b * 0.032),
-            z + dz,
-            h * 0.52,
-            h * 0.63,
-            0.001,
-            [0xffeaaf, 0xe6e1bf, 0xe3ce98, 0xb9c99c][b % 4],
-            "crown",
-            a + t * 1.04,
-          );
-      }
-    }
     if (Math.abs(cx - x) < 310 && Math.abs(cz - z) < 365) {
+      // Location-derived variation keeps species and crown width stable on rebase.
+      const narrow = Math.sin(x * 13 + z * 7) > 0.62;
+      const width = lake ? 0.56 : narrow ? 0.59 : 0.92;
+      const bark = 0x564538;
+      const trunk = Math.max(0.19, h * 0.042);
+      add(x, y + h * 0.32, z, trunk, h * 0.64, trunk, bark, "trunk");
+      const near = !lake && Math.hypot(x - cx, z - cz) < (high ? 188 : 134);
+      if (near) {
+        const theta = x * 2.71 + z;
+        for (let i = 0; i < 9; i++) {
+          const a = theta + i * 2.4;
+          const radius =
+            h *
+            width *
+            (0.14 + 0.138 * Math.sin(i + theta) ** 2) *
+            (1 - i * 0.044);
+          const dx = Math.cos(a) * radius,
+            dz = -Math.sin(a) * radius;
+          const start = h * (0.336 + i * 0.032),
+            rise = h * (0.21 + 0.04 * Math.sin(i));
+          add(
+            x + dx / 2,
+            y + start + rise / 2,
+            z + dz / 2,
+            trunk * 0.43,
+            Math.hypot(radius, rise),
+            trunk * 0.43,
+            bark,
+            "trunk",
+            a,
+            -Math.atan2(radius, rise),
+          );
+          const size = h * (0.47 + 0.12 * Math.cos(theta + i) ** 2);
+          for (let t = 0; t < 3; t++)
+            add(
+              x + dx,
+              y + start + rise + size * 0.133,
+              z + dz,
+              size * width,
+              size,
+              0.001,
+              [0xffedb5, 0xcac995, 0xf1dfaf, 0xc6d4ad][i % 4],
+              "crown",
+              a + t * 1.047,
+              (t - 1) * 0.37,
+            );
+        }
+      }
       for (let i = 0; i < 3; i++)
         add(
           x,
-          y + h * 0.79,
+          y + h * 0.817,
           z,
-          h * (lake ? 0.56 : 0.83),
+          h * width * (near ? 0.76 : 1),
           h,
           0.001,
-          0xffffff,
+          narrow ? 0xcbd6af : 0xfff0cc,
           "crown",
           (i * Math.PI) / 3 + rand() * 0.21,
         );
-      add(x, y + h * 0.31, z, 0.23, h * 0.62, 0.23, 0x514333);
       return;
     }
     add(x, y + h * 0.32, z, 0.29, h * 0.64, 0.29, 0x514333);
@@ -916,17 +929,19 @@ export function world(
     let entry = bank.get(style);
     if (!entry) {
       let g =
-        style === "tyre"
-          ? new T.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2)
-          : style === "shell"
-            ? new RoundedBoxGeometry(1, 1, 1, 2, 0.17)
-            : style == "pine" || style == "crown"
-              ? new T.PlaneGeometry()
-              : style == "east"
-                ? new T.BoxGeometry(1, 1, 1, 240, 1, 2)
-                : style == "north"
-                  ? new T.BoxGeometry(1, 1, 1, 2, 1, 400)
-                  : ({ leaf, cone, stone }[style] || cube).clone();
+        style === "trunk"
+          ? new T.CylinderGeometry(0.235, 0.57, 1, 9)
+          : style === "tyre"
+            ? new T.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2)
+            : style === "shell"
+              ? new RoundedBoxGeometry(1, 1, 1, 2, 0.17)
+              : style == "pine" || style == "crown"
+                ? new T.PlaneGeometry()
+                : style == "east"
+                  ? new T.BoxGeometry(1, 1, 1, 240, 1, 2)
+                  : style == "north"
+                    ? new T.BoxGeometry(1, 1, 1, 2, 1, 400)
+                    : ({ leaf, cone, stone }[style] || cube).clone();
 
       let m = new T.MeshStandardNodeMaterial({
         roughness: isRoad ? (wet ? 0.19 : 0.86) : 0.78,
@@ -967,9 +982,9 @@ export function world(
       if (style === "pine" || style === "crown") {
         m.map = style === "pine" ? fir : foliage;
         m.emissiveMap = m.map;
-        m.emissive.setHex(night ? 0x111111 : 0x85836a);
+        m.emissive.setHex(night ? 0x111111 : 0x555742);
         m.side = T.DoubleSide;
-        m.alphaTest = 0.42;
+        m.alphaTest = 0.37;
         m.roughness = 1;
       }
       if (

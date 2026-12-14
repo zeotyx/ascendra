@@ -325,19 +325,32 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
               len * 0.965,
               2.29,
               0.29,
-              0x465059,
+              0x80939e,
               "glazing",
               rot,
             );
+            // Horizontal transoms and pale pier caps on the Mánes ribbon windows.
+            for (const h of [-1.17, 0.61, 1.17])
+              add(
+                (x + u) / 2,
+                base + y + h,
+                (z + v) / 2,
+                len,
+                h === 0.61 ? 0.064 : 0.14,
+                0.46,
+                h === 0.61 ? 0x393e3e : 0xd9d3c7,
+                "box",
+                rot,
+              );
             for (let k = 1; k < n * 2; k++)
               add(
                 x + ((u - x) * k) / (n * 2),
                 base + y,
                 z + ((v - z) * k) / (n * 2),
-                0.068,
+                0.091,
                 2.4,
-                0.33,
-                0x282e2e,
+                0.406,
+                0xc3bcb0,
                 "box",
                 rot,
               );

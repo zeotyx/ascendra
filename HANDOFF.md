@@ -81,3 +81,5 @@ TRAVEL=1 node play.mjs
 
 High detail Prague, WebGPU on the NVIDIA adapter, 1920 × 1080. One straight 3 km run per revision using animation-frame intervals. Before pooling, 49.4 fps average, 18.8 ms p95, 2959.4 ms maximum and 29 frames above 50 ms. After pooling, 3003.94 m in 39.27 seconds, 2328 intervals, 59.29 fps average, 18.7 ms p95, 106.5 ms maximum and 11 frames above 50 ms. These are individual runs, not guarantees. Results exclude startup.
 
+
+For matched WebGL captures with stepped animation timestamps, run `CHROMIUM=/usr/bin/chromium node review.mjs` after building. Outputs go to ../shots. Do not use this script for timing.

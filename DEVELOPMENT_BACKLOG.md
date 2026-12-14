@@ -9,3 +9,4 @@
 
 ## Checked in
 - Revised coachwork, rear lens covers, plate recess, rolled exhaust tips, seat detailing and regenerated Blender/GLB assembly.
+- Reviewed the car at rest and with doors open. Added city shop and vegetation pass. More distant architecture still repeats and trees still rely on alpha cutouts.
