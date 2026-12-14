@@ -88,3 +88,5 @@ High detail Prague, WebGPU on the NVIDIA adapter, 1920 × 1080. One straight 3 k
 
 
 For matched WebGL captures with stepped animation timestamps, run `CHROMIUM=/usr/bin/chromium node review.mjs` after building. Outputs go to ../shots. Do not use this script for timing.
+
+Navigation now checks the mapped lane before enabling Drive here. Keep the async request counter checks on selection, cancellation and arrival. Retry tests use Node fetch mocks, the two-city browser round trip uses production files.

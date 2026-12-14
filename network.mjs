@@ -20,17 +20,41 @@ export function resolveCity(l) {
     }
   }
 }
+const pending = new Map();
+async function fetchCity(k) {
+  const base = "/maps/" + k;
+  const responses = await Promise.all(
+    [".json", ".bin", "-roofs.json"].map((s) => fetch(base + s)),
+  );
+  if (responses.some((r) => !r.ok)) throw new Error("Map download failed");
+  const [data, dem, roofs] = await Promise.all([
+    responses[0].json(),
+    responses[1].arrayBuffer(),
+    responses[2].json(),
+  ]);
+  if (dem.byteLength !== 181 * 181 * 2 || roofs.length !== data.b?.length)
+    throw new Error("Incomplete city data");
+  data.roofs = roofs;
+  cities.set(k, network(data, new Int16Array(dem)));
+}
 export async function loadCity(l) {
   const k = resolveCity(l);
   if (k == null || cities.has(k)) return;
-  const base = "/maps/" + k;
-  const [data, dem, roofs] = await Promise.all([
-    fetch(base + ".json").then((r) => r.json()),
-    fetch(base + ".bin").then((r) => r.arrayBuffer()),
-    fetch(base + "-roofs.json").then((r) => r.json()),
-  ]);
-  data.roofs = roofs;
-  cities.set(k, network(data, new Int16Array(dem)));
+  if (!pending.has(k))
+    pending.set(
+      k,
+      fetchCity(k).finally(() => pending.delete(k)),
+    );
+  await pending.get(k);
+}
+// Heading and distance to the verified lane relative to the selected pin.
+export function laneOffset(l, pose) {
+  const x = pose.x - (l.dx ?? 0),
+    z = pose.z - (l.dz ?? 0);
+  return {
+    metres: Math.round(Math.hypot(x, z)),
+    bearing: (Math.round((Math.atan2(x, -z) * 180) / Math.PI) + 360) % 360,
+  };
 }
 export const cityFor = (l) => !l.legacy && cities.get(l.kind);
 export function network(data, dem) {

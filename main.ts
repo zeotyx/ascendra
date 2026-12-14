@@ -1,4 +1,4 @@
-import { cityFor, loadCity } from "./network.mjs";
+import { cityFor, loadCity, laneOffset } from "./network.mjs";
 import { globe, localRelief, loadRegion } from "./relief";
 import * as T from "three/webgpu";
 import {
@@ -298,7 +298,8 @@ async function start() {
   let worker = new Worker(new URL("./geo.js", import.meta.url)),
     saved = JSON.parse(localStorage.pins || "[]");
   function select(a) {
-    selected = a;
+    $("arrival").textContent = "Checking terrain…";
+    selected = a.slice();
     lat = a[2];
     lon = a[3];
     mark.position.copy(point(lat, lon)).multiplyScalar(1.015);
@@ -314,12 +315,12 @@ async function start() {
       .map((e) => e[1]);
     worker.postMessage([++req, lat, lon, nearest]);
   }
-  worker.onmessage = ({ data: [id, f] }) => {
+  worker.onmessage = async ({ data: [id, f] }) => {
     if (id != req) return;
     let [name, country, y, x] = selected,
       kind = featured.findIndex((a) => a[0] == name && a[2] == y);
     good = kind >= 0 || (f.land && !f.lakes);
-    $("go").disabled = !good;
+    $("arrival").textContent = good ? "" : "No safe road at this pin";
     if (!good && f.near) {
       let b = f.near,
         dy = b[2] * D,
@@ -346,7 +347,7 @@ async function start() {
       $("near").onclick = () => select(b);
     }
     $("go").textContent = good ? "Drive here　→" : "Water · view only";
-    selected.flags = {
+    const destination: any = {
       kind,
       lat: y,
       lon: x,
@@ -356,6 +357,34 @@ async function start() {
       city: kind < 0 && (!!f.urban || !!selected[4]),
       dry: kind < 0 && Math.abs(y) < 35 && x > -18 && x < 60 && y > 16,
     };
+    if (!good) return;
+    $("arrival").textContent = "Checking road access…";
+    try {
+      await loadCity(destination);
+      if (!map || id !== req) return;
+      const city = cityFor(destination);
+      if (city) {
+        const lane = city.spawn(destination.dx, destination.dz);
+        if (!lane) {
+          $("arrival").textContent =
+            "No clear lane found. Select a different pin.";
+          return;
+        }
+        const { metres, bearing } = laneOffset(destination, lane);
+        $("arrival").textContent =
+          metres < 2
+            ? "On a mapped road"
+            : `Mapped road · ${metres} m from pin · ${bearing}°`;
+      } else {
+        $("arrival").textContent = "Generated road near this pin";
+      }
+      selected.flags = destination;
+      $("go").disabled = false;
+    } catch {
+      if (!map || id !== req) return;
+      $("arrival").textContent =
+        "Map unavailable. Select the destination again to retry.";
+    }
   };
   function list(id, a) {
     $(id).replaceChildren();
@@ -536,10 +565,12 @@ async function start() {
     toggle(false);
   }
   function toggle(b) {
+    if (!b) req++;
     map = b;
     if (b) {
       descent = 0;
       $("query").value = "";
+      $("panel").scrollTop = 0;
       list("results", []);
     }
     $("panel").hidden = !b;
@@ -558,8 +589,18 @@ async function start() {
       $("go").disabled = true;
       let id = req,
         destination = selected.flags;
-      await loadCity(destination);
-      await loadRegion(destination.kind);
+      $("go").textContent = "Loading terrain…";
+      try {
+        await loadRegion(destination.kind);
+      } catch {
+        if (map && id === req) {
+          $("arrival").textContent =
+            "Terrain unavailable. Your previous drive is safe.";
+          $("go").textContent = "Retry drive";
+          $("go").disabled = false;
+        }
+        return;
+      }
       if (!map || id !== req) return;
       spawn(destination);
       localStorage.removeItem("pose");

@@ -226,3 +226,38 @@ test("handbrake holds a stationary car on a grade", () => {
   assert.equal(p.v, 0);
   assert.equal(p.z, 0);
 });
+
+test("mapped lane offset uses north-up bearings", async () => {
+  const { laneOffset } = await import("./network.mjs");
+  const pin = { dx: 10, dz: -5 };
+  assert.deepEqual(laneOffset(pin, { x: 10, z: -35 }), {
+    metres: 30,
+    bearing: 0,
+  });
+  assert.deepEqual(laneOffset(pin, { x: -20, z: -5 }), {
+    metres: 30,
+    bearing: 270,
+  });
+});
+test("duplicate city loads share work and allow retry after corrupt elevation", async (t) => {
+  const { loadCity, cityFor } = await import("./network.mjs");
+  const loc = { lat: 50.037, lon: 15.779 };
+  let invalid = true,
+    requests = 0;
+  t.mock.method(globalThis, "fetch", async (path) => {
+    requests++;
+    return new Response(
+      invalid && path.endsWith(".bin")
+        ? new Uint8Array(2)
+        : fs.readFileSync("public" + path),
+    );
+  });
+  await assert.rejects(loadCity(loc), /Incomplete city data/);
+  assert.equal(cityFor(loc), undefined);
+  invalid = false;
+  const other = { ...loc };
+  await Promise.all([loadCity(loc), loadCity(other)]);
+  assert.equal(requests, 6);
+  assert.ok(cityFor(loc).spawn());
+  assert.equal(cityFor(other), cityFor(loc));
+});

@@ -1,7 +1,13 @@
 import * as T from "three/webgpu";
 let tiles = new Map<number, Int16Array>();
-const read = async (n) =>
-  new Int16Array(await (await fetch("/relief/" + n + ".bin")).arrayBuffer());
+async function read(n) {
+  const response = await fetch("/relief/" + n + ".bin");
+  if (!response.ok) throw new Error("Relief unavailable");
+  const data = new Int16Array(await response.arrayBuffer());
+  if (data.length !== (n === "world" ? 1024 : 160) ** 2)
+    throw new Error("Incomplete elevation data");
+  return data;
+}
 export async function loadRegion(i) {
   if (i >= 0 && i < 4 && !tiles.has(i)) tiles.set(i, await read(i));
 }
