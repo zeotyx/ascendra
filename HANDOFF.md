@@ -154,3 +154,7 @@ TRAVEL=1 node play.mjs
 ## Driving measurement
 
 High detail Prague, WebGPU on the NVIDIA adapter, 1920 × 1080. One straight 3 km run per revision using animation-frame intervals. Before pooling, 49.4 fps average, 18.8 ms p95, 2959.4 ms maximum and 29 frames above 50 ms. After pooling, 3003.94 m in 39.27 seconds, 2328 intervals, 59.29 fps average, 18.7 ms p95, 106.5 ms maximum and 11 frames above 50 ms. These are individual runs, not guarantees. Results exclude startup.
+
+## Waterfront reconstruction after e0ee9bb
+
+The new daylight baseline is in Evidence/Waterfront/before. Use AUDIT=1 TAG=updated CHROMIUM=/usr/bin/chromium node review.mjs for the matched tour. The WebGPU renderer supports its WebGL2 backend. Use ?gl&single to compare the original single shadow map. The original HDR is correctly tagged and color textures already decode as sRGB. Static sky reflections, weak contact lighting, tiled pavements, flattened tree silhouettes and storefront repetition are the largest issues. The game loads generated panels, not the static export.

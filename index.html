@@ -255,7 +255,7 @@
   }
   .menu-title, #resume, .tuning div {display:flex;align-items:center;justify-content:space-between}
   .menu-title {letter-spacing: 2px}
-  .presets {display:flex;gap:4px;margin:14px 0}
+  .presets {display:flex;flex-wrap:wrap;gap:4px;margin:14px 0}
   .presets button {flex:1;padding:8px 3px}
   .presets button[aria-pressed=true] {color:#ffd151;background:#382f1a;border-color:#ffc840}
   .tuning {display:grid;grid-template-columns: 35% 65%; align-items:center;row-gap:7px}
@@ -288,8 +288,8 @@
 <article hidden id="menu" aria-label="Pause and settings">
   <div class="menu-title"><b>ORBIT DRIVE</b><small>PAUSED</small></div>
   <div class="presets" role="group" aria-label="Graphics presets">
-    <button id="low">Low</button><button id="balanced">Balanced</button>
-    <button id="detail">High</button><button id="maximum">Ultra</button>
+    <button id="low">Low</button><button id="balanced">Medium</button>
+    <button id="detail">High</button><button id="maximum">Ultra</button><button id="cinematic">Cinematic</button>
   </div>
   <div class="tuning">
     <label for="weather">Weather</label>
@@ -301,7 +301,7 @@
     <label for="res">Resolution</label>
     <select id="res">
       <option value="0.5">50%</option><option value="0.75">75%</option>
-      <option value="1" selected>100%</option><option value="1.5">150%</option>
+      <option value="1" selected>100%</option><option value="1.5">150%</option><option value="2">200%</option>
     </select>
   </div>
   <div class="flags">

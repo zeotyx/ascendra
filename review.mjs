@@ -56,6 +56,29 @@ try {
     const t = await read();
     console.log(name, t.loc.name, t.mode, t.speed);
   };
+  if (process.env.AUDIT) {
+    await shot("river");
+    if(process.env.AUDIT!=="quick"){
+      await key("m");
+      await shot("earth");
+      for(const [name,q] of [["centre","50.0849,14.4197"],["forest","49.015,13.50"],["fields","50.113,15.64"],["bled","lake bled"],["square","pardubice"]]){
+        await page.fill("#query",q);
+        await page.waitForFunction(()=>!document.querySelector("#go").disabled,null,{polling:100});
+        await page.evaluate(()=>document.querySelector("#go").click());
+        for(let i=0;i<30;i++){
+          await page.waitForTimeout(100);
+          await advance(1600);
+          if(await page.isHidden("#panel"))break;
+        }
+        assert.ok(await page.isHidden("#panel"));
+        await shot(name);
+        await key("m");
+      }
+    }
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.SEARCH) {
     await shot("prague");
     assert.equal(await page.textContent("#street"), "Masarykovo nábřeží");

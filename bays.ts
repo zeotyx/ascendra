@@ -44,7 +44,9 @@ export function bays(group, geometry, night) {
     new T.MeshStandardMaterial({
       map: load("plaster", "diff"),
       normalMap: load("plaster", "normal"),
-      normalScale: new T.Vector2(0.47, 0.47),
+      normalScale: new T.Vector2(0.69, 0.69),
+      aoMap: load("plaster","arm"),
+      roughnessMap: load("plaster","arm"),
       side: T.DoubleSide,
       vertexColors: true,
       roughness: 0.84,
@@ -121,11 +123,19 @@ export function bays(group, geometry, night) {
     const q = len / n;
     const palace = historic && len > 8,
       entry = Math.floor(n / 2);
+    const shaded=new T.Color();
     function quad(target, col, A, B, C, D, sign = -1) {
       let rgb = tint(col);
       const corners = [A, B, C, D];
       for (let i = 0; i < 4; i++) {
         let [t, y, d] = corners[i];
+        // Architectural vertex occlusion in linear light. Deep reveals,
+        // undercuts, plinths and soffits get less skylight than the facade.
+        const sky = 0.78+0.22*Math.min(1,Math.max(0,(y-base)/10));
+        const depth = 1-Math.min(.62,Math.max(0,-d*1.35));
+        const footing = 1-.48*Math.max(0,1-Math.abs(y-base)/.61);
+        const eaves=1-.28*Math.max(0,1-Math.abs(top-y)/.55);
+        shaded.copy(rgb).multiplyScalar(target===lighting?1:sky*depth*footing*eaves);
         target.point(
           x + t * a - b * d * side,
           y,
@@ -136,7 +146,7 @@ export function bays(group, geometry, night) {
               ? 0.001
               : 0.999,
           sign < 0 ? y * 0.243 : 1 - (sign + (i >= 2 ? 0.012 : 0.988)) / 8,
-          rgb,
+          shaded,
         );
       }
     }

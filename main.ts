@@ -1,3 +1,4 @@
+import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { arrivalMap } from "./town";
 import { streetIndex } from "./streets.mjs";
 import { cityFor, loadCity, laneOffset } from "./network.mjs";
@@ -80,9 +81,9 @@ async function start() {
   scene.environment = env;
   scene.environmentRotation.y = 1.6;
   let sun = new T.DirectionalLight(0xffdeac, 3),
-    skyLight = new T.HemisphereLight(0xdceaff, 0x948478, 1.6);
+    skyLight = new T.HemisphereLight(0xdceaff, 0x867969, 1.6);
   sun.castShadow = true;
-  sun.shadow.autoUpdate = false;
+  sun.shadow.autoUpdate = true;
   sun.shadow.mapSize.set(1536, 1536);
   Object.assign(sun.shadow.camera, {
     left: -42,
@@ -92,8 +93,16 @@ async function start() {
     near: 0.1,
     far: 240,
   });
-  sun.shadow.normalBias = 0.023;
-  sun.shadow.bias = -0.0002;
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.00009;
+  sun.shadow.radius = 1.65;
+  // Split the frustum, rather than moving one small square with the chassis.
+  const cascades = new CSMShadowNode(sun, {
+    cascades: 2, maxFar: 148, mode: "practical", lightMargin: 85,
+  });
+  const splitShadows = !new URLSearchParams(location.search).has("single");
+  if(splitShadows) sun.shadow.shadowNode = cascades;
+  else sun.shadow.autoUpdate = false;
   scene.add(sun, sun.target, skyLight);
   let dir = uniform(new V()),
     zen = uniform(new T.Color()),
@@ -107,7 +116,7 @@ async function start() {
   // Optical depth increases towards the horizon. Henyey-Greenstein forward scattering near sunlight.
   let mu = ray.dot(dir),
     depth = ray.y.max(0.01).add(0.12).reciprocal();
-  let extinction = vec3(0.044, 0.094, 0.185).mul(depth).negate().exp();
+  let extinction = vec3(0.058, 0.113, 0.218).mul(depth).negate().exp();
   let mie = mu.mul(-1.48).add(1.5476).pow(-1.5).mul(0.043);
   let airLight = uniform(1);
   skyMat.colorNode = skyMat.colorNode
@@ -115,7 +124,7 @@ async function start() {
     .add(
       extinction
         .oneMinus()
-        .mul(vec3(0.84, 0.88, 0.99))
+        .mul(vec3(0.75, 0.89, 1.16))
         .mul(mu.mul(mu).add(1).mul(0.45))
         .mul(airLight),
     )
@@ -131,12 +140,17 @@ async function start() {
   let cloud = texture(wind, flow)
     .r.mul(0.78)
     .add(texture(wind, flow.mul(2.4)).r.mul(0.22));
+  // Sample a second, displaced stratum towards the sun for self-shading.
+  const cover=texture(wind, flow.mul(0.57).add(vec2(.26,.65)).sub(vec2(time.mul(.00077),0))).r;
+  const sunward=texture(wind,flow.add(dir.xz.mul(.012))).r;
+  const relief=cloud.sub(sunward).mul(1.7).add(.9).clamp(.47,1.42);
+  const ozone=vec3(.012,.024,.002).mul(depth).negate().exp();
   skyMat.colorNode = mix(
-    skyMat.colorNode,
+    skyMat.colorNode.mul(ozone),
     vec3(0.99, 0.967, 0.94)
-      .mul(cloud.mul(1.38).add(dot.pow(7)))
+      .mul(cloud.mul(1.65).mul(relief).add(dot.pow(7)))
       .mul(brightness),
-    cloud.sub(haze).mul(4).clamp().mul(ray.y.smoothstep(0.03, 0.24)),
+    cloud.mul(.84).add(cover.mul(.16)).sub(haze).mul(5).clamp().mul(ray.y.smoothstep(0.025, 0.16)),
   );
   let sky = new T.Mesh(new T.SphereGeometry(2900, 48, 32), skyMat);
   scene.add(sky);
@@ -547,7 +561,7 @@ async function start() {
     brightness.value = 0.029 + daylight * (dull ? 0.56 : 0.96);
     zen.value
       .setHex(0x06102a)
-      .lerp(new T.Color(dull ? 0x627385 : 0x165ca2), daylight);
+      .lerp(new T.Color(dull ? 0x627385 : 0x13579e), daylight);
     horizon.value
       .setHex(0x223050)
       .lerp(new T.Color(dull ? 0xc3cbd2 : 0xbed6ea), daylight)
@@ -556,13 +570,13 @@ async function start() {
       horizon.value,
       wet ? 0.004 : loc.kind == 3 ? 0.00081 : 0.00121,
     );
-    skyLight.intensity = 0.42 + daylight * (dull ? 1.48 : 0.74);
+    skyLight.intensity = 0.27 + daylight * (dull ? 1.13 : 0.39);
     sun.color
       .setHex(0xffad6b)
-      .lerp(new T.Color(0xfff2db), T.MathUtils.smoothstep(altitude, 0, 0.67));
+      .lerp(new T.Color(0xfff4e3), T.MathUtils.smoothstep(altitude, 0, 0.67));
     sun.intensity =
-      (dull ? 0.74 : 4.12) * T.MathUtils.smoothstep(altitude, -0.01, 0.34);
-    scene.environmentIntensity = 0.17 + daylight * (dull ? 0.32 : 0.41);
+      (dull ? 0.61 : 4.65) * T.MathUtils.smoothstep(altitude, -0.01, 0.34);
+    scene.environmentIntensity = 0.145 + daylight * (dull ? 0.31 : 0.35);
     refreshLand();
   }
   function snap(metres: number) {
@@ -677,7 +691,7 @@ async function start() {
   $("map").onclick = () => toggle(true);
   $("info").onclick = () => ($("details").hidden = !$("details").hidden);
   $("reflect").onchange = $("hour").onchange = $("weather").onchange = rebuild;
-  let previewDirty = false;
+  let lastAspect=0,lastFov=0,previewDirty = false;
   function showSettings() {
     $("timeLabel").value = $("hour").value.padStart(2, "0") + ":00";
     $("fovLabel").value = $("fov").value + "°";
@@ -732,6 +746,7 @@ async function start() {
     ["balanced", 0.75, false, true, false],
     ["detail", 1, true, false, false],
     ["maximum", 1.5, true, false, true],
+    ["cinematic", 2, true, false, true],
   ] as const;
   for (const [id, scale, reflect, cap, ultra] of presets) {
     $(id).onclick = () => {
@@ -1069,6 +1084,10 @@ async function start() {
           : +$("fov").value;
     cam.updateProjectionMatrix();
     sky.position.copy(cam.position);
+    if (cascades.camera && (cam.aspect!==lastAspect || Math.abs(cam.fov-lastFov)>0.25)){
+      cascades.updateFrustums();
+      lastAspect=cam.aspect; lastFov=cam.fov;
+    }
     sun.position.copy(dir.value).multiplyScalar(115).add(car.root.position);
     sun.target.position.copy(car.root.position);
     rain.visible = wet;
@@ -1121,7 +1140,7 @@ async function start() {
         : "";
       instruments(mini, $("tach").getContext("2d"), land, p, rpm);
       Object.assign(window, {
-        telemetry: { ...p, speed, fps, backend, mode, loc },
+        telemetry: { ...p, speed, fps, backend, mode, loc, calls:renderer.info.render.drawCalls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures },
       });
     }
   }
