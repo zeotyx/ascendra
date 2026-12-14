@@ -8,12 +8,12 @@ export function vehicle(wheelData, panels) {
   body.name = "Sprung body";
   root.add(body);
   let paint = new T.MeshPhysicalMaterial({
-    color: 0xffba04,
-    metalness: 0.21,
+    color: 0xffc404,
+    metalness: 0.145,
     envMapIntensity: 1.55,
-    roughness: 0.26,
+    roughness: 0.225,
     clearcoat: 1,
-    clearcoatRoughness: 0.062,
+    clearcoatRoughness: 0.047,
     side: T.DoubleSide,
   });
   const mat = (color, metalness = 0.1, roughness = 0.4) =>
@@ -29,7 +29,7 @@ export function vehicle(wheelData, panels) {
     glass = new T.MeshPhysicalMaterial({
       color: 0x304550,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.31,
       depthWrite: false,
       ior: 1.52,
       clearcoat: 1,
@@ -37,7 +37,7 @@ export function vehicle(wheelData, panels) {
       metalness: 0.02,
       side: T.DoubleSide,
     }),
-    red = mat(0xc41317),
+    red = mat(0xad0912),
     white = mat(0xdfeaff),
     rev = mat(0xd0cec5, 0.37, 0.17);
   const optics = new T.MeshPhysicalMaterial({
@@ -46,7 +46,7 @@ export function vehicle(wheelData, panels) {
     ior: 1.51,
     clearcoat: 1,
     transparent: true,
-    opacity: 0.19,
+    opacity: 0.104,
     depthWrite: false,
     side: T.DoubleSide,
   });
@@ -143,11 +143,13 @@ export function vehicle(wheelData, panels) {
     "seam",
   ])
     coach(key, black);
+  coach("fins",mat(0x45464a,.6,.35));
   coach("frame", rubber);
   coach("divider", rubber);
   coach("vent", black);
   coach("jamb", rubber);
   coach("splitter", paint);
+  coach("aeroblade", gun);
   coach("headbed", mat(0x12141a, 0.31, 0.25));
   coach("eyelid", silver);
   coach("optic", lens);
@@ -196,15 +198,6 @@ export function vehicle(wheelData, panels) {
   box(-0.199, 0.397, 2.283, 0.031, 0.099, 0.009, mat(0x184887));
   box(0, 0.19, 2.25, 0.601, 0.142, 0.08, black);
   box(0, 0.233, 2.287, 0.475, 0.073, 0.03, black);
-  for (let i = -1; i <= 1; i++)
-    bead(
-      Array.from({ length: 28 }, (_, j) => {
-        let f = (j / 27 - 0.5) * 1.9;
-        return [0.945 * f, 0.132 + 0.006 * i, -2.319 + 0.215 * f ** 4];
-      }),
-      0.005,
-      gun,
-    );
   bead(
     Array.from({ length: 22 }, (_, j) => {
       let f = (j / 21) * 1.25 - 0.625;
@@ -382,41 +375,6 @@ export function vehicle(wheelData, panels) {
       0.013,
       rubber,
     );
-    for (let k = 0; k < 8; k++) {
-      let f = 0.51 + 0.048 * k;
-      bead(
-        Array.from({ length: 6 }, (_, i) => {
-          let y = 0.191 + i * 0.035;
-          return [
-            s * f * 0.945,
-            y,
-            -2.294 +
-              0.215 * f ** 4 +
-              0.038 * Math.sin((Math.PI * (y - 0.127)) / 0.315) -
-              0.018,
-          ];
-        }),
-        0.003,
-        gun,
-      );
-    }
-    for (let j = 0; j < 7; j++) {
-      bead(
-        Array.from({ length: 10 }, (_, i) => {
-          let f = 0.52 + (0.384 * i) / 9;
-          return [
-            s * f * 0.97,
-            0.261 + j * 0.037,
-            2.28 -
-              0.186 * f ** 5 +
-              0.027 * Math.sin((Math.PI * (0.131 + j * 0.037)) / 0.59) +
-              0.013,
-          ];
-        }),
-        0.004,
-        rubber,
-      );
-    }
     // Rolled tip, dark inner sleeve and recessed end cap. The axis points aft.
     const tip = (profile: number[][], material: T.Material) => {
       const curve = profile.map(([r, z]) => new T.Vector2(r, z));
@@ -836,6 +794,7 @@ export function vehicle(wheelData, panels) {
     root,
     body,
     lights,
+    reflective: [paint, glass, optics, silver, lens],
     update(p, speed, rpm, gear, open, on, braking, dt) {
       let i = 0;
       for (let { pivot, z, roll } of wheels) {

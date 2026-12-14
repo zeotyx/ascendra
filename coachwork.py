@@ -30,7 +30,7 @@ def depth(t,f):
     return t+smooth((-t-1.82)/.474)*(.215*f**4+cap)-smooth((t-1.76)/.52)*(.186*f**5+cap)
 def crown(t,f):
     c=spline(t,2);h=spline(t,3)
-    return c+(h-c)*smooth(f/.89)+.016*(1-f*f)-.019*smooth((f-.91)/.09)
+    return c+(h-c)*smooth(f/.89)+.018*(1-f*f)-.029*smooth((f-.855)/.145) + .014*sin(pi*f)**2*smooth((-t-.88)/.83)
 def skin(t,f,s):return (s*spline(t,1)*f,crown(t,f),depth(t,f))
 def shoulder(t,s):
     x,y,z=skin(t,1,s)
@@ -41,7 +41,13 @@ def shoulder(t,s):
     profile=[(.915,0,-.038),(.994,0,-.045),(.997,.014,-.042),(.999,.051,-.028),
              (1,.23,-.014),(1,.42,-.01),(1.001,.53,-.006),(1.002,.59,.001),
              (1.002,.76,.009),(1.001,.9,.008),(1,.971,.004),(1,1,0)]
-    return [(x*(scl+blend*bulge),lerp(bottom,y,k),z) for scl,k,bulge in profile]
+    rail=[]
+    for scl,k,bulge in profile:
+        h=lerp(bottom,y,k)
+        # Compound tumblehome above the wheel and an undercut below the hips.
+        roll=.021*smooth((t-.38)/.69)*smooth((2.19-t)/.55)*sin(k*pi)
+        rail.append((x*(scl+blend*bulge+roll),h,z))
+    return rail
 def longitudinal(a,b):
     # More support at wheel tangencies. A paired vertical return runs down to the sill.
     ts=[lerp(a,b,i/68) for i in range(69)]
@@ -64,7 +70,7 @@ for s in (-1,1):
     rows=[]
     for i in range(39):
         t=lerp(-.89,.394,i/38);x,y,z=skin(t,1,s)
-        rows.append([(x*f,h,z) for f,h in [(.917,.142),(.961,.142),(.975,.169),(.982,.246),(.988,.334),(.994,.375),(1.002,.393),(1.011,.55),(1.009,y-.066),(1.006,y-.025),(1,y),( .979,y+.025),(.951,y+.032),(.925,y+.02)]])
+        rows.append([(x*f,h,z) for f,h in [(.917,.142),(.961,.142),(.975,.169),(.975,.246),(.978,.334),(.983,.375),(.993,.401),(1.016,.561),(1.014,y-.095),(1.007,y-.036),(1,y),( .979,y+.025),(.951,y+.032),(.925,y+.02)]])
     patch('door'+str(s),rows,s<0)
     # Returned wheel wells, following the full wheel arc rather than a floating bead.
     for axle in [-1.33,1.33]:
@@ -109,15 +115,15 @@ for s in (-1,1):
 # Curved bonnet cutlines and flush lamp pockets, sampled from the skin itself.
 for s in [-1,1]:
     def head(u,v,lift):
-        t=lerp(-2.126,-1.682,u)
-        f=lerp(.532+.085*u,.867+.045*u,v)
+        t=lerp(-2.135,-1.656,u)
+        f=lerp(.538+.058*u,.865+.057*u,v)
         x,y,z=skin(t,f,s)
         return x,y+lift,z
     grid('headbed',20,12,lambda u,v:head(u,v,.003),s<0)
     grid('headlens',20,12,lambda u,v:head(u,v,.019+.009*sin(u*pi)*sin(v*pi)),s<0)
-    for center,shift in [(.29,.50),(.735,.603)]:
+    for center,shift in [(.294,.524),(.722,.607)]:
         def projector(a,r,h):
-            return head(shift+r*.165*sin(2*pi*a),center+r*.202*cos(2*pi*a),h)
+            return head(shift+r*.194*sin(2*pi*a),center+r*.217*cos(2*pi*a),h)
         for key,profile in [('eyelid',[(1,.005),(.93,.015),(.82,.017),(.75,.016)]),('optic',[(.751,.016),(.63,.021),(.42,.023),(.012,.024)]),('beam',[(.67,.022),(.596,.023)])]:
             patch(key,[[projector(i/32,r,h) for r,h in profile] for i in range(33)],s<0)
     grid('eyelid',10,1,lambda u,v:head(.143+v*.046,.15+u*.72,.012),s<0)
@@ -134,15 +140,45 @@ def face(s,f,h,end):
     else:
         d=depth(t,f)+.038*sin(pi*(h-.127)/.315)
     return s*f*r,h,lerp(d,depth(t,f),smooth((f-.92)/.08))
-for end in [0,1]:
+# Skin all four sides of a true cutout. The edges of the fascia and
+# the first bevel ring share the same parametric contour.
+for end,lo,hi,bot,top in [(0,.519,.886,.176,.389),(1,.485,.922,.236,.51)]:
     t=2.28 if end else -2.294
-    rows=[]
-    for i in range(-64,65):
-        s=-1 if i<0 else 1; f=abs(i)/64
-        y=crown(t,f)
-        floor=.127+(.145*smooth((.33-f)/.12) if end else 0)
-        rows.append([face(s,f,lerp(floor,y,j),end) for j in sorted(set([0,.015,.045,.086,.2,.4,.6,.81,.9,.962,.987,1]+[k/32 for k in range(1,32)]))])
-    patch('rear' if end else 'chin',rows,bool(end))
+    material='rear' if end else 'chin'
+    def limits(v):
+        return lo-(.042 if not end else .022)*v,hi-.019*v
+    def floor(f):
+        return .127+(.145*smooth((.33-f)/.12) if end else 0)
+    for s in [-1,1]:
+        flip=(s>0)==bool(end)
+        def band(u,v,above):
+            f=u
+            return face(s,f,lerp(top,crown(t,f),v) if above else lerp(floor(f),bot,v),end)
+        for above in [True,False]:
+            grid(material,96,16,lambda u,v:band(u,v,above),flip)
+        for outer in [False,True]:
+            def cheek(u,v):
+                l,r=limits(v)
+                return face(s,lerp(r,1,u) if outer else l*u,lerp(bot,top,v),end)
+            grid(material,24,18,cheek,flip)
+        def return_point(u,v,q,inset):
+            l,r=limits(v)
+            f=lerp(l+q,r-q,u)
+            x,h,z=face(s,f,lerp(bot+q,top-q,v),end)
+            return x,h,z+(1 if end else -1)*inset
+        for side in range(4):
+            def flange(t,q,d):
+                u,v=[(t,0),(1,t),(1-t,1),(0,1-t)][side]
+                return return_point(u,v,q,d)
+            for key,rail in [(material,[(0,0),(.004,.003),(.009,.001),(.013,-.009)]),
+                             ('throat',[(.013,-.009),(.017,-.035),(.021,-.088)])]:
+                patch(key,[[flange(i/28,q,d) for q,d in rail] for i in range(29)],flip)
+        grid('inlet',20,8,lambda u,v:return_point(u,v,.021,-.088),flip)
+        for j in range(10):
+            grid('fins',12,3,lambda u,v:return_point((j+.42+.13*v)/10,u,.019,-.048-.022*v),flip)
+        # Heat exchanger vanes behind the mouth, tilted to catch skylight.
+        for j in range(8):
+            grid('fins',18,3,lambda u,v:return_point(u,(j+.36+.29*v)/8,.018,-.033-.021*v),flip)
 # Bridge the scuttle and deck behind the doors, leaving the full glass outline.
 for s in [-1,1]:
     def jamb(u,v):
@@ -156,23 +192,12 @@ for s in [-1,1]:
     # Side intake blade below the rear quarter window.
     grid('vent',18,5,lambda u,v:(s*(.998+.023*u),.805+.028*u+.031*v,.488+.744*u))
     # Front lower splitter follows the radiused nose.
+    grid('aeroblade',48,6,lambda u,v:(s*u*.907,.125+.014*v,depth(-2.294,u*.96)-.025-.011*sin(pi*v)),s<0)
     grid('splitter',26,5,lambda u,v:(s*u*.907,.129+.037*v,depth(-2.294,u*.96)-.022-.016*sin(pi*v)),s<0)
 grid('scuttle' ,12,28,lambda u,v:((2*v-1)*.92,.739+.015*sin(pi*v),-.921+.46*u))
 grid('windshield',32,44,lambda u,v:((2*v-1)*lerp(.855,.644,u),.753+.384*u+.03*sin(pi*u)+.026*(1-(2*v-1)**2),lerp(-1.109,-.265,u)-.078*(1-(2*v-1)**2)))
 grid('roof',30,42,lambda u,v:((2*v-1)*(.644+.024*sin(pi*u)),1.137+.029*sin(pi*u)+.026*(1-(2*v-1)**2)+.011*u,lerp(-.265,.529,u)-.078*(1-u)*(1-(2*v-1)**2)))
-# Aperture stampings return into a black core behind an extended front lip.
 for s in [-1,1]:
-    for end,lo,hi,bot,top in [(0,.524,.88,.179,.379),(1,.526,.914,.245,.512)]:
-        def opening(u,v,inset):
-            f=lerp(lo-(.042 if not end else .022)*v,hi-.019*v,u)
-            x,h,z=face(s,f,lerp(bot,top,v),end)
-            return x,h,z+(1 if end else -1)*inset
-        grid('inlet',12,6,lambda u,v:opening(u,v,.007),s<0)
-        for side in range(4):
-            def flange(t,d):
-                u,v=[(t,0),(1,t),(1-t,1),(0,1-t)][side]
-                return opening(u,v,.006+d*(.019 if end else .043))
-            grid('throat',14,3,flange,s<0)
     # continuous horizontal hood shut line
     grid('shut',16,1,lambda u,v:skin(-2.124+v*.006,u*.531,s),s<0)
 for key in ('shut','seam'):
@@ -181,12 +206,12 @@ for key in ('shut','seam'):
 # Three-piece lamp clusters follow the curved rear corners.
 for s in [-1,1]:
     def lamp(u,v,d):
-        f=lerp(.481-.051*v,.923-.029*v,u)
-        h=lerp(.518+.01*u,.725-.014*u,v)
+        f=lerp(.456-.048*v,.923-.029*v,u)
+        h=lerp(.513+.006*u,.717-.01*u,v)
         x,h,z=face(s,f,h,1)
         return x,h,z+d+.005*sin(pi*v)+.002*sin(pi*u)
     grid('lamptrim',28,8,lambda u,v:lamp(u,v,.014),s<0)
-    for start,stop,key in [(.028,.222,'ruby'),(.235,.407,'crystal'),(.42,.694,'ruby'),(.71,.971,'ruby')]:
+    for start,stop,key in [(.025,.205,'ruby'),(.213,.421,'crystal'),(.435,.683,'ruby'),(.699,.97,'ruby')]:
         grid(key,8,10,lambda u,v:lamp(lerp(start,stop,u),.058+.88*v,.019+.003*sin(u*pi)),s<0)
         for i in range(7):
             grid('flute',8,1,lambda u,v:lamp(lerp(start,stop,u),.128+.116*i+v*.012,.024),s<0)
@@ -231,5 +256,17 @@ for i in range(5):
         rows.append(row)
     patch('forged',rows)
 
-with open('public/body.json','w') as f:json.dump(out,f,separators=(',',':'))
+# Wrap the lower returns under both bumpers and soften the corner break.
+# Apply to every matching skin, fin and lip, leaving the axle envelope fixed.
+for key in ('chin','rear','nose','tail','throat','inlet','fins','splitter','aeroblade'):
+    a=out[key][0]
+    for i in range(0,len(a),3):
+        x,y,z=a[i:i+3]
+        end=smooth((abs(z)-1.765)/.32)
+        outer=smooth((abs(x)-.46)/.51)
+        under=smooth((.47-y)/.35)
+        a[i]=x*(1-.052*end*under*outer)
+        a[i+1]=y+.028*end*outer*smooth((.31-y)/.19)
+        a[i+2]=z-math.copysign(end*outer*under*(.058 if z>0 else .029),z)
+with open('public/body.json' ,'w') as f:json.dump(out,f,separators=(',',':'))
 print('coachwork',len(out),sum(len(b)//3 for a,b in out.values()))
