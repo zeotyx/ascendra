@@ -45,11 +45,24 @@ export function bays(group, geometry, night) {
       map: load("plaster", "diff"),
       normalMap: load("plaster", "normal"),
       normalScale: new T.Vector2(0.69, 0.69),
-      aoMap: load("plaster","arm"),
-      roughnessMap: load("plaster","arm"),
+      aoMap: load("plaster", "arm"),
+      roughnessMap: load("plaster", "arm"),
       side: T.DoubleSide,
       vertexColors: true,
       roughness: 0.84,
+    }),
+  );
+  const stucco = geometry(
+    group,
+    new T.MeshStandardMaterial({
+      map: load("stucco", "diff"),
+      normalMap: load("stucco", "normal"),
+      aoMap: load("stucco", "arm"),
+      roughnessMap: load("stucco", "arm"),
+      normalScale: new T.Vector2(0.47, 0.47),
+      side: T.DoubleSide,
+      vertexColors: true,
+      roughness: 0.94,
     }),
   );
   const trim = geometry(
@@ -63,12 +76,12 @@ export function bays(group, geometry, night) {
   const panes = geometry(
     group,
     new T.MeshPhysicalMaterial({
-      color: 0x9caec0,
+      color: 0x728a92,
       side: T.DoubleSide,
-      roughness: 0.115,
+      roughness: 0.073,
       metalness: 0.16,
       transparent: true,
-      opacity: 0.255,
+      opacity: 0.39,
       depthWrite: false,
       envMapIntensity: 1.2,
     }),
@@ -114,16 +127,21 @@ export function bays(group, geometry, night) {
     piece,
     range,
   }) {
+    const wall = id % 3 === 0 ? plaster : stucco;
     const historic = id % 4 !== 2;
     const cornice = tint([0xe5d6be, 0xf4ead8, 0xcac1ab, 0xe2d6c6][id % 4]);
     const frame = tint(
       [0x4c3b2b, 0x443832, 0x273333, 0xe6dbbf, 0x364043][id % 5],
     );
-    const pigment = color.clone().multiplyScalar(1.22);
+    const pigment = color.clone().multiplyScalar(wall === stucco ? 1.38 : 1.22);
+    const shopFrame = tint(
+      [0x293f3c, 0x56372b, 0x434748, 0x342f2a, 0x20404b][id % 5],
+    );
+    const stoneBase = tint([0xc3b7a5, 0xdac6ac, 0x93928d, 0xcac5b9][id % 4]);
     const q = len / n;
     const palace = historic && len > 8,
       entry = Math.floor(n / 2);
-    const shaded=new T.Color();
+    const shaded = new T.Color();
     function quad(target, col, A, B, C, D, sign = -1) {
       let rgb = tint(col);
       const corners = [A, B, C, D];
@@ -131,11 +149,15 @@ export function bays(group, geometry, night) {
         let [t, y, d] = corners[i];
         // Architectural vertex occlusion in linear light. Deep reveals,
         // undercuts, plinths and soffits get less skylight than the facade.
-        const sky = 0.78+0.22*Math.min(1,Math.max(0,(y-base)/10));
-        const depth = 1-Math.min(.62,Math.max(0,-d*1.35));
-        const footing = 1-.48*Math.max(0,1-Math.abs(y-base)/.61);
-        const eaves=1-.28*Math.max(0,1-Math.abs(top-y)/.55);
-        shaded.copy(rgb).multiplyScalar(target===lighting?1:sky*depth*footing*eaves);
+        const sky = 0.78 + 0.22 * Math.min(1, Math.max(0, (y - base) / 10));
+        const depth = 1 - Math.min(0.62, Math.max(0, -d * 1.35));
+        const footing = 1 - 0.48 * Math.max(0, 1 - Math.abs(y - base) / 0.61);
+        const eaves = 1 - 0.28 * Math.max(0, 1 - Math.abs(top - y) / 0.55);
+        shaded
+          .copy(rgb)
+          .multiplyScalar(
+            target === lighting ? 1 : sky * depth * footing * eaves,
+          );
         target.point(
           x + t * a - b * d * side,
           y,
@@ -166,7 +188,7 @@ export function bays(group, geometry, night) {
       quad(trim, c, [t1, lo, d], [t2, lo, d], [t2, lo, 0], [t1, lo, 0]);
       quad(trim, c, [t1, hi, d], [t2, hi, d], [t2, hi, 0], [t1, hi, 0]);
     }
-    flat(plaster, pigment, 0, len, bottom, base);
+    flat(wall, pigment, 0, len, bottom, base);
     if (historic) {
       // A low dressed-stone course and a darker splash line.
       for (let j = 0; j < n * 3; j++) {
@@ -211,9 +233,77 @@ export function bays(group, geometry, night) {
           (storefront ||
             Math.sin(id * 9.8 + f * 135 + Math.floor(k / 2) * 63) > 0.35);
         let back = wide ? 1.27 : 0.66;
-        flat(plaster, pigment, t - q / 2, l, y, y + level);
-        flat(plaster, pigment, r, t + q / 2, y, y + level);
-        flat(plaster, pigment, l, r, y, low);
+        // Dressed ground-floor blocks, fluted pilasters and layered belt courses.
+        // Set the face forward and return both sides into each door opening.
+        if (range < 82 && (storefront || palace) && f === 0) {
+          const courses = Math.max(6, Math.round(level / 0.435));
+          for (const [a, b] of [
+            [t - q / 2, l],
+            [r, t + q / 2],
+          ]) {
+            for (let j = 0; j < courses; j++) {
+              const Y = y + (j * level) / courses;
+              const tint = stoneBase
+                .clone()
+                .multiplyScalar(0.92 + 0.075 * Math.sin(j + id + seed));
+              mould(a, b, Y + 0.009, Y + level / courses - 0.009, 0.073, tint);
+            }
+            mould(a, b, y + 0.06, y + 0.28, 0.125, stoneBase);
+            mould(a, b, y + level - 0.245, y + level - 0.081, 0.16, cornice);
+          }
+          if (storefront) {
+            for (const p of [l, r])
+              mould(
+                p - 0.082,
+                p + 0.082,
+                low - 0.088,
+                spring,
+                0.116,
+                shopFrame,
+              );
+            mould(
+              l - 0.08,
+              r + 0.08,
+              low - 0.118,
+              low + 0.02,
+              0.136,
+              shopFrame,
+            );
+            if (!entrance)
+              mould(l, r, low + 0.015, low + 0.124, 0.09, shopFrame);
+          }
+        }
+        if (
+          range < 89 &&
+          palace &&
+          f >= 1 &&
+          (k === 0 || k === n - 1 || k % 3 === 1)
+        ) {
+          const axis = k === n - 1 ? t + q * 0.5 - 0.25 : t - q * 0.5 + 0.25;
+          mould(
+            axis - 0.154,
+            axis + 0.154,
+            y + 0.078,
+            y + level - 0.14,
+            0.13,
+            cornice,
+          );
+          for (const shift of [-0.082, 0, 0.082])
+            flat(
+              trim,
+              0xb7aa96,
+              axis + shift - 0.017,
+              axis + shift + 0.017,
+              y + 0.35,
+              y + level - 0.38,
+              0.134,
+            );
+          for (const at of [y + 0.12, y + level - 0.22])
+            mould(axis - 0.229, axis + 0.229, at, at + 0.132, 0.21, cornice);
+        }
+        flat(wall, pigment, t - q / 2, l, y, y + level);
+        flat(wall, pigment, r, t + q / 2, y, y + level);
+        flat(wall, pigment, l, r, y, low);
         // Segmented arch, soffit, glazing and raised perimeter coping.
         for (let j = 0; j < steps; j++) {
           let t0 = l + (width * j) / steps,
@@ -221,7 +311,7 @@ export function bays(group, geometry, night) {
           let y0 = spring + rise * Math.sin((j * Math.PI) / steps),
             y1 = spring + rise * Math.sin(((j + 1) * Math.PI) / steps);
           quad(
-            plaster,
+            wall,
             pigment,
             [t0, y0, 0],
             [t1, y1, 0],
@@ -441,7 +531,34 @@ export function bays(group, geometry, night) {
               piece(u, h - 0.03, 0.46, 0.031, 0.034, 0.91, 0x403b36);
           }
         }
-        const rail = wide ? 0x2b302f : frame;
+        if (range < 74 && historic && !wide) {
+          const sill = spring + rise + 0.12;
+          mould(l - 0.17, r + 0.17, sill, sill + 0.088, 0.155, cornice);
+          if (f === 1 || (id + f) % 3 === 1) {
+            const ridge = Math.min(y + level - 0.12, sill + 0.336);
+            if (ridge > sill + 0.145)
+              for (const d of [-1, 1]) {
+                const edge = t + d * (width / 2 + 0.24);
+                quad(
+                  trim,
+                  cornice,
+                  [edge, sill + 0.083, 0.173],
+                  [t, ridge, 0.173],
+                  [t, ridge + 0.084, 0.173],
+                  [edge, sill + 0.162, 0.173],
+                );
+                quad(
+                  trim,
+                  0x938776,
+                  [edge, sill + 0.083, 0.173],
+                  [t, ridge, 0.173],
+                  [t, ridge, 0],
+                  [edge, sill + 0.083, 0],
+                );
+              }
+          }
+        }
+        const rail = wide ? shopFrame : frame;
         for (let u of [l + 0.021, t, r - 0.021])
           flat(
             trim,
@@ -485,6 +602,24 @@ export function bays(group, geometry, night) {
         }
       }
       if (storefront) {
+        if (range < 65 && len > 6) {
+          const at = q * 0.33,
+            Y = y + level - 0.69;
+          piece(at, Y + 0.397, 0.65, 0.056, 0.069, 1.3, 0x3f3933);
+          piece(at, Y, 0.771, 0.113, 0.624, 1.13, 0x302b26);
+          for (const d of [-1, 1]) {
+            const u = at + d * 0.06;
+            quad(
+              signs,
+              0xffffff,
+              [u, Y - 0.27, 0.24],
+              [u, Y - 0.27, 1.3],
+              [u, Y + 0.27, 1.3],
+              [u, Y + 0.27, 0.24],
+              id % 8,
+            );
+          }
+        }
         let center = n >= 5 ? 1.1 * q : len / 2;
         let w = Math.min(len - 0.4, 4.35);
         piece(
@@ -527,7 +662,7 @@ export function bays(group, geometry, night) {
   return {
     build,
     finish() {
-      for (let m of [plaster, trim, panes, signs, lighting]) m.finish();
+      for (let m of [plaster, stucco, trim, panes, signs, lighting]) m.finish();
     },
   };
 }
