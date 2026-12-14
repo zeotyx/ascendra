@@ -37,13 +37,17 @@ export function streetProbe(renderer, sky, car) {
       const map = active ? target.texture : null;
       for (const m of car.reflective) {
         m.envMap = map;
-        if (m === car.reflective[0]) m.envMapIntensity = active ? 0.75 : 1.55;
+        if (m === car.reflective[0]) m.envMapIntensity = active ? 1.16 : 1.55;
         m.needsUpdate = true;
       }
       for (const mesh of group.children)
-        if (mesh.material?.userData.pane) {
+        if (mesh.material?.userData.pane || mesh.material?.userData.pavement) {
           mesh.material.envMap = map;
-          mesh.material.envMapIntensity = active ? 0.74 : 1.2;
+          mesh.material.envMapIntensity = active
+            ? mesh.material.userData.pavement
+              ? 0.64
+              : 1.04
+            : 1.2;
           mesh.material.needsUpdate = true;
         }
       if (!active) return;
@@ -107,7 +111,7 @@ export function streetProbe(renderer, sky, car) {
     floor.position.copy(origin);
     floor.position.y -= 0.08;
     floor.material.color.setScalar(0.017 + 0.13 * daylight);
-    walls.material.color.setScalar(0.125 + 0.72 * daylight);
+    walls.material.color.setScalar(0.178 + 0.78 * daylight);
     leaves.color.setScalar(0.11 + 0.84 * daylight);
     camera.update(renderer, scene);
   };

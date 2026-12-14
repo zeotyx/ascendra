@@ -350,8 +350,8 @@ export function world(
       .add(wooded || lake ? 0.53 : 0.19)
       .clamp();
     const growth = mix(
-      vec3(0.81, 1.05, 0.74),
-      vec3(0.39, 1.37, 0.56),
+      vec3(1.07, 0.96, 0.65),
+      vec3(0.74, 1.06, 0.48),
       vitality,
     );
     m.colorNode = detail
@@ -378,7 +378,7 @@ export function world(
       const theta = x * 2.71 + z;
       const near = Math.hypot(x - cx, z - cz) < (high ? 170 : 105);
       const H = h * (net ? 1.32 : 1.55);
-      if (!net && (lake || Math.sin(theta) > 0.58)) {
+      if (!net && Math.sin(theta) > (lake ? -0.42 : 0.58)) {
         const height = H * 1.52;
         add(
           x,
@@ -939,7 +939,7 @@ export function world(
           tree(x, z);
       }
     // Stable stands outside the road reservations. Keep open patches.
-    if (grove && !city && !dry && !lake) {
+    if (grove && !city && !dry) {
       // Absolute cell seeds prevent stands jumping when the local origin
       // changes. Open valley floors alternate with denser hill woodland.
       for (let i = Math.floor(cx / 43) - 9; i <= Math.floor(cx / 43) + 9; i++)
@@ -954,8 +954,22 @@ export function world(
             Math.round(loc.lon * 1000);
           const density =
             Math.sin(i * 0.68 + loc.lat) + Math.cos(j * 0.81 - loc.lon);
-          const cluster = wooded ? density > -1.65 : density > 0.93;
-          const count = cluster ? (wooded ? 27 : 13) : wooded ? 6 : 1;
+          const cluster = lake
+            ? density > 0.19
+            : wooded
+              ? density > -1.65
+              : density > 0.93;
+          const count = lake
+            ? cluster
+              ? 12
+              : 2
+            : cluster
+              ? wooded
+                ? 29
+                : 16
+              : wooded
+                ? 7
+                : 2;
           for (let k = 0; k < count; k++) {
             const x = i * 43 + rand() * 43,
               z = j * 43 + rand() * 43;
@@ -984,6 +998,38 @@ export function world(
           }
         }
     }
+    // Drift-grown thickets under the tree line, leaving junctions unobstructed.
+    if (grove && !city && !dry)
+      for (let j = Math.floor(cz / 11) - 17; j <= Math.floor(cz / 11) + 17; j++)
+        for (const side of [-1, 1]) {
+          seed = Math.imul(j + 717, 198931) ^ Math.round(loc.lat * 1000) ^ side;
+          const center = 11 * j + rand() * 7;
+          const verge =
+            side * (8.4 + rand() * 6) + Math.round(cx / spacing) * spacing;
+          if (
+            cross(verge, center) ||
+            (water && verge < 9) ||
+            Math.abs(street(verge)) < 7.5
+          )
+            continue;
+          if (rand() > 0.36) tree(verge, center, 0, 0.49 + rand() * 0.63);
+          for (let k = 0; k < 8; k++) {
+            const x = verge + rand() * 2 - 1,
+              z = center + rand() * 8 - 4;
+            const h = 0.48 + rand() * 1.5;
+            add(
+              x,
+              groundDetail(x, z) - 0.48 * h,
+              z,
+              h * 0.39,
+              h * 0.33,
+              h * 0.36,
+              k % 2 ? 0xc1ba72 : 0x9faf66,
+              "farCrown",
+              x + z,
+            );
+          }
+        }
     for (let i = 0; i < 82; i++) {
       seed = ((i + 378) * 7873 + loc.lat * 839) | 0;
       let a = i * 2.4,

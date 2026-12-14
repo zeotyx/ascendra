@@ -1,7 +1,7 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
-const bytes = await fs.readFile("Waterfront.glb");
+const bytes = await fs.readFile("Embankment.glb");
 const gltf = await new GLTFLoader().parseAsync(
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   "",
@@ -30,7 +30,7 @@ gltf.scene.traverse((o) => {
   triangles += (o.geometry.index?.count ?? position.count) / 3;
 });
 console.log({ triangles, paint, glass, hinges, hubs });
-assert.equal(triangles, 191806);
+assert.equal(triangles, 206814);
 assert.equal(hinges, 2);
 assert.equal(hubs, 2);
 assert.ok(paint && glass);

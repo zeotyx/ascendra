@@ -1,3 +1,5 @@
+import { optics } from "./optics";
+import { streetLights, weather, precipitation } from "./climate";
 import { streetProbe } from "./probe";
 import { prepareGrove } from "./grove";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
@@ -100,7 +102,7 @@ async function start() {
   });
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00009;
-  sun.shadow.radius = 1.65;
+  sun.shadow.radius = 2.25;
   // Split the frustum, rather than moving one small square with the chassis.
   const cascades = new CSMShadowNode(sun, {
     cascades: 2,
@@ -186,9 +188,23 @@ async function start() {
   let oc = document.createElement("canvas");
   oc.width = oc.height = 128;
   let sh = oc.getContext("2d");
-  for (let i = 0; i < 32; i++) {
-    sh.fillStyle = "rgba(0,0,0,.065)";
-    sh.fillRect(i * 0.56, i * 0.44, 128 - i * 1.12, 128 - i * 0.88);
+  // Wide chassis penumbra plus much tighter tyre contact patches.
+  function shadowLobe(x, z, w, h, opacity) {
+    sh.save();
+    sh.translate(x, z);
+    sh.scale(w, h);
+    const g = sh.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, "rgba(0,0,0," + opacity + ")");
+    g.addColorStop(0.55, "rgba(0,0,0," + opacity * 0.64 + ")");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    sh.fillStyle = g;
+    sh.fillRect(-1, -1, 2, 2);
+    sh.restore();
+  }
+  for (const z of [29, 52, 76, 99]) {
+    shadowLobe(64, z, 62, 29, 0.77);
+    if (z === 29 || z === 99)
+      for (const x of [26, 102]) shadowLobe(x, z, 14, 10, 0.89);
   }
   let contact = new T.Mesh(
     new T.PlaneGeometry(2.84, 5.48),
@@ -311,24 +327,10 @@ async function start() {
   }
   let mark = pin(0xffca22),
     here = pin(0x42ebff);
-  let rainGeo = new T.BufferGeometry(),
-    drops = [];
-  for (let i = 0; i < 2400; i++) {
-    let x = Math.random() * 32 - 16,
-      y = Math.random() * 19,
-      z = Math.random() * 32 - 16;
-    drops.push(x, y, z, x + 0.025, y + 0.36, z);
-  }
-  rainGeo.setAttribute("position", new T.Float32BufferAttribute(drops, 3));
-  let rain = new T.LineSegments(
-    rainGeo,
-    new T.LineBasicMaterial({
-      color: 0xc2dcff,
-      transparent: true,
-      opacity: 0.29,
-    }),
-  );
-  scene.add(rain);
+  const illuminate = streetLights(scene),
+    rain = weather(scene, car);
+  let exposure = 0.88,
+    cinema;
   let featured = [
     ["Prague", "Czechia", 50.0755, 14.4142],
     ["Lake Bled", "Slovenia", 46.3636, 14.0938],
@@ -568,6 +570,8 @@ async function start() {
     const daylight = T.MathUtils.smoothstep(altitude, -0.13, 0.19);
     const sunset = 1 - T.MathUtils.smoothstep(Math.abs(altitude), 0.015, 0.32);
     night = altitude < 0.035;
+    exposure = 0.85 + 0.53 * (1 - daylight) + 0.085 * sunset;
+
     solar.position.copy(point(20, loc.lon - (h - 12) * 15));
     orbitSun.value.copy(solar.position);
     let nightPoints = places
@@ -585,22 +589,22 @@ async function start() {
     brightness.value = 0.029 + daylight * (dull ? 0.56 : 0.96);
     zen.value
       .setHex(0x06102a)
-      .lerp(new T.Color(dull ? 0x627385 : 0x13579e), daylight);
+      .lerp(new T.Color(dull ? 0x627385 : 0x105691), daylight);
     horizon.value
       .setHex(0x223050)
       .lerp(new T.Color(dull ? 0xc3cbd2 : 0xbed6ea), daylight)
-      .lerp(new T.Color(0xf19a69), sunset * (dull ? 0.12 : 0.48));
+      .lerp(new T.Color(0xff944b), sunset * (dull ? 0.22 : 0.7));
     scene.fog = new T.FogExp2(
       horizon.value,
       wet ? 0.004 : loc.kind == 3 ? 0.00081 : 0.00121,
     );
-    skyLight.intensity = 0.27 + daylight * (dull ? 1.13 : 0.39);
+    skyLight.intensity = 0.255 + daylight * (dull ? 0.87 : 0.235);
     sun.color
       .setHex(0xffad6b)
       .lerp(new T.Color(0xfff4e3), T.MathUtils.smoothstep(altitude, 0, 0.67));
     sun.intensity =
-      (dull ? 0.61 : 4.65) * T.MathUtils.smoothstep(altitude, -0.01, 0.34);
-    scene.environmentIntensity = 0.145 + daylight * (dull ? 0.31 : 0.35);
+      (dull ? 0.58 : 5.26) * T.MathUtils.smoothstep(altitude, -0.01, 0.34);
+    scene.environmentIntensity = 0.122 + daylight * (dull ? 0.32 : 0.395);
     refreshLand();
   }
   function snap(metres: number) {
@@ -1123,11 +1127,26 @@ async function start() {
     }
     sun.position.copy(dir.value).multiplyScalar(115).add(car.root.position);
     sun.target.position.copy(car.root.position);
-    rain.visible = wet;
-    rain.position.set(p.x - cx, (p.y || 0) - ((now * 0.012) % 6), p.z - cz);
+    renderer.toneMappingExposure = T.MathUtils.damp(
+      renderer.toneMappingExposure,
+      exposure,
+      2.1,
+      dt,
+    );
+    rain(wet, dt, cam, p, land, cx, cz, night);
+    illuminate(land.group, cam.position, night, dt);
+    (scene.fog as T.FogExp2).density =
+      (loc.kind === 3 ? 0.00081 : 0.00115) + precipitation.value * 0.0041;
     land.tick?.(paused ? 0 : dt, p);
     probe(cityFor(loc), land, $("reflect").checked, airLight.value);
-    renderer.render(scene, cam);
+    if (
+      backend === "WebGPU" &&
+      $("reflect").checked &&
+      !location.search.includes("direct")
+    ) {
+      cinema ??= optics(renderer, scene, cam);
+      cinema.render();
+    } else renderer.render(scene, cam);
     firstSubmission ||= performance.now();
     if (!interrupted) $("msg").hidden = true;
     if (now - last > 80) {

@@ -30,7 +30,9 @@ def depth(t,f):
     return t+smooth((-t-1.82)/.474)*(.215*f**4+cap)-smooth((t-1.76)/.52)*(.186*f**5+cap)
 def crown(t,f):
     c=spline(t,2);h=spline(t,3)
-    return c+(h-c)*smooth(f/.89)+.018*(1-f*f)-.029*smooth((f-.855)/.145) + .014*sin(pi*f)**2*smooth((-t-.88)/.83)
+    # A rolled haunch, strongest over the rear axle, blending to the deck.
+    hip=smooth((t-.43)/.74)*smooth((2.26-t)/.62)
+    return .023*hip*sin(pi*smooth((f-.59)/.41))+.008*hip*smooth((f-.6)/.28)+c+(h-c)*smooth(f/.89)+.018*(1-f*f)-.029*smooth((f-.855)/.145) + .014*sin(pi*f)**2*smooth((-t-.88)/.83)
 def skin(t,f,s):return (s*spline(t,1)*f,crown(t,f),depth(t,f))
 def shoulder(t,s):
     x,y,z=skin(t,1,s)
@@ -45,7 +47,7 @@ def shoulder(t,s):
     for scl,k,bulge in profile:
         h=lerp(bottom,y,k)
         # Compound tumblehome above the wheel and an undercut below the hips.
-        roll=.021*smooth((t-.38)/.69)*smooth((2.19-t)/.55)*sin(k*pi)
+        roll=.014*smooth((t-.38)/.69)*smooth((2.19-t)/.55)*sin(k*pi)
         rail.append((x*(scl+blend*bulge+roll),h,z))
     return rail
 def longitudinal(a,b):
@@ -130,11 +132,15 @@ for s in [-1,1]:
     grid('seam',32,1,lambda u,v:skin(lerp(-2.126,-1.096,u),.519+.108*u+.005*v,s),s<0)
 # Closing nose and tail. The inward lips and dark inner walls are continuous
 # around each mouth. Geometric rings are generated separately from the grille.
-def face(s,f,h,end):
+def face(s,f,h,end,carve=True):
     t=2.28 if end else -2.294
     r=spline(t,1)
     if end:
         d=depth(t,f)+.027*sin(pi*(h-.13)/.59)-.018*smooth((.235-h)/.107)
+        if carve:
+            v=(h-.513)/.204
+            u=(f-.456+.048*v)/(.467+.019*v)
+            d-=.045*smooth(u/.075)*smooth((1-u)/.075)*smooth(v/.17)*smooth((1-v)/.18)
         # Stamped registration pocket, plus a soft runout at each corner.
         d-=.045*smooth((.377-f)/.076)*smooth((h-.285)/.035)*smooth((.515-h)/.04)
     else:
@@ -208,14 +214,27 @@ for s in [-1,1]:
     def lamp(u,v,d):
         f=lerp(.456-.048*v,.923-.029*v,u)
         h=lerp(.513+.006*u,.717-.01*u,v)
-        x,h,z=face(s,f,h,1)
+        x,h,z=face(s,f,h,1,False)
         return x,h,z+d+.005*sin(pi*v)+.002*sin(pi*u)
-    grid('lamptrim',28,8,lambda u,v:lamp(u,v,.014),s<0)
-    for start,stop,key in [(.025,.205,'ruby'),(.213,.421,'crystal'),(.435,.683,'ruby'),(.699,.97,'ruby')]:
-        grid(key,8,10,lambda u,v:lamp(lerp(start,stop,u),.058+.88*v,.019+.003*sin(u*pi)),s<0)
-        for i in range(7):
-            grid('flute',8,1,lambda u,v:lamp(lerp(start,stop,u),.128+.116*i+v*.012,.024),s<0)
-    grid('cover',26,10,lambda u,v:lamp(.012+.976*u,.032+.935*v,.027+.003*sin(pi*v)),s<0)
+    # Rolled seal, stepped black surround and recessed multi-faceted light guides.
+    for side in range(4):
+        def bezel(t,q,d):
+            u,v=[(t,0),(1,t),(1-t,1),(0,1-t)][side]
+            return lamp(q+(1-2*q)*u,1.8*q+(1-3.6*q)*v,d)
+        patch('lamptrim',[[bezel(i/32,q,d) for q,d in [(-.009,.003),(0,.008),(.014,.009),(.025,.003),(.062,-.017)]] for i in range(33)],s<0)
+    grid('lamptrim',32,12,lambda u,v:lamp(.032+.936*u,.062+.876*v,-.011),s<0)
+    for start,stop,key in [(.036,.215,'ruby'),(.225,.414,'crystal'),(.425,.681,'ruby'),(.693,.964,'ruby')]:
+        def cell(u,v,d):
+            return lamp(lerp(start,stop,u),.079+.842*v,d)
+        grid(key,16,16,lambda u,v:cell(u,v,.001-.009*sin(pi*u)*sin(pi*v)+.001*cos(8*pi*u)),s<0)
+        for i in range(12):
+            grid('flute' if key=='ruby' else 'crystal',9,2,lambda u,v:cell(u,(i+.22+.19*v)/12,.002+.0015*sin(pi*v)),s<0)
+        for i in range(8):
+            grid('prism',2,8,lambda u,v:cell((i+.39+.075*u)/8,v,.0038+.0009*sin(pi*u)),s<0)
+    grid('cover',36,15,lambda u,v:lamp(.014+.972*u,.026+.948*v,.008+.005*sin(pi*v)),s<0)
+    # Radiused deck access seam and its return down the side of the engine lid.
+    grid('seam',36,1,lambda u,v:skin(1.63+.59*u,.65-.086*u+.0045*v,s),s<0)
+    grid('seam',22,1,lambda u,v:skin(2.22+.004*v,.568*u,s),s<0)
     # Quarter light, separate from the moving door.
     # Curved high-level deck louvres.
 for i in range(6):
@@ -229,6 +248,9 @@ for i in range(6):
         x,y,z=louvre(t,1)
         return x,y-.035*v,z+.003*sin(v*pi)-.007*v
     grid('vent',22,3,folded)
+    grid('blade',32,3,lambda u,v:folded(u,v*.094))
+    for side in [0,1]:
+        grid('vent',7,3,lambda u,v:(lambda x,y,z:(x,y-.041*v,z))(*louvre(side,u)))
 # Emergency and parking light cover at the trailing roof edge.
 grid('stop',20,2,lambda i,j:((i-.5)*.49,1.132+.019*j,.548+.005*sin(pi*i)))
 # Five deep-drawn round apertures in a forged alloy wheel face. Axis +X outboard.
@@ -268,5 +290,12 @@ for key in ('chin','rear','nose','tail','throat','inlet','fins','splitter','aero
         a[i]=x*(1-.052*end*under*outer)
         a[i+1]=y+.028*end*outer*smooth((.31-y)/.19)
         a[i+2]=z-math.copysign(end*outer*under*(.058 if z>0 else .029),z)
+# Raised diagonal moulding bars on the outside sidewall.
+for j in range(96):
+    def knurl(u,v):
+        a=(j+.21*u+.14*v)*pi/48
+        r=.276+.019*v
+        return (.147-.003*v+.0014*sin(pi*u),r*cos(a),r*sin(a))
+    grid('knurl',2,1,knurl)
 with open('public/body.json' ,'w') as f:json.dump(out,f,separators=(',',':'))
 print('coachwork',len(out),sum(len(b)//3 for a,b in out.values()))

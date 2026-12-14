@@ -11,6 +11,23 @@ function carriage() {
       ? new RoundedBoxGeometry(w, h, d, 2, r)
       : new T.BoxGeometry(w, h, d).toNonIndexed();
     g.rotateX(pitch).rotateZ(roll).translate(x, y, z);
+    // Wick the entire assembly around the cab ends, including the glazing,
+    // seals, lamps and route board. Both ends share the same curved template.
+    const attr = g.attributes.position;
+    for (let i = 0; i < attr.count; i++) {
+      const X = attr.getX(i),
+        Y = attr.getY(i),
+        Z = attr.getZ(i);
+      const end = T.MathUtils.smoothstep(Math.abs(Z), 5.88, 6.73);
+      const rake = T.MathUtils.smoothstep(Y, 1.42, 2.91);
+      attr.setXYZ(
+        i,
+        X * (1 - end * (0.055 + 0.065 * rake)),
+        Y,
+        Z - Math.sign(Z) * end * (0.21 * X * X + 0.163 * rake),
+      );
+    }
+    g.computeVertexNormals();
     const n = g.attributes.position.count,
       c = new T.Color(color);
     const rgb = new Float32Array(3 * n);
@@ -110,6 +127,30 @@ function carriage() {
     }
   }
   part(0, 5.86, -2.8, 1.69, 0.06, 0.12, iron);
+  for (const s of [-1, 1])
+    for (const x of [-0.72, 0.72]) {
+      const trim = new T.LatheGeometry(
+        [
+          new T.Vector2(0.055, 0),
+          new T.Vector2(0.069, 0.008),
+          new T.Vector2(0.075, 0.003),
+          new T.Vector2(0.08, -0.013),
+        ],
+        24,
+      ).toNonIndexed();
+      trim
+        .rotateX((s * Math.PI) / 2)
+        .rotateY(s * x * 0.38)
+        .translate(x * 0.945, 1.14, s * (6.851 - 0.21 * x * x));
+      trim.setAttribute(
+        "color",
+        new T.Float32BufferAttribute(
+          new Float32Array(trim.attributes.position.count * 3).fill(0.48),
+          3,
+        ),
+      );
+      parts.push(trim);
+    }
   return new T.Mesh(
     mergeGeometries(parts),
     new T.MeshStandardMaterial({

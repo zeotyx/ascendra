@@ -39,6 +39,7 @@ function typography() {
 // Real apertures in the outer shell. All coordinates below are in metres in
 // the local bay. Reveal depths are negative and trim depths positive.
 export function bays(group, geometry, night) {
+  group.userData.shops = [];
   const plaster = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -78,10 +79,10 @@ export function bays(group, geometry, night) {
     new T.MeshPhysicalMaterial({
       color: 0x728a92,
       side: T.DoubleSide,
-      roughness: 0.073,
+      roughness: 0.108,
       metalness: 0.16,
       transparent: true,
-      opacity: 0.39,
+      opacity: night ? 0.19 : 0.32,
       userData: { pane: true },
       depthWrite: false,
       envMapIntensity: 1.2,
@@ -152,12 +153,23 @@ export function bays(group, geometry, night) {
         // undercuts, plinths and soffits get less skylight than the facade.
         const sky = 0.78 + 0.22 * Math.min(1, Math.max(0, (y - base) / 10));
         const depth = 1 - Math.min(0.62, Math.max(0, -d * 1.35));
-        const footing = 1 - 0.48 * Math.max(0, 1 - Math.abs(y - base) / 0.61);
+        const footing = 1 - 0.62 * Math.max(0, 1 - Math.abs(y - base) / 0.61);
         const eaves = 1 - 0.28 * Math.max(0, 1 - Math.abs(top - y) / 0.55);
         shaded
           .copy(rgb)
           .multiplyScalar(
-            target === lighting ? 1 : sky * depth * footing * eaves,
+            target === lighting
+              ? 1
+              : sky *
+                  depth *
+                  footing *
+                  eaves *
+                  (target === wall
+                    ? 0.93 +
+                      0.07 *
+                        Math.sin(t * 7 + id) *
+                        Math.exp(-Math.abs(y - base) * 0.28)
+                    : 1),
           );
         target.point(
           x + t * a - b * d * side,
@@ -233,7 +245,14 @@ export function bays(group, geometry, night) {
           night &&
           (storefront ||
             Math.sin(id * 9.8 + f * 135 + Math.floor(k / 2) * 63) > 0.35);
-        let back = wide ? 1.27 : 0.66;
+        let back = wide ? 1.27 + seed * 0.44 : 0.66 + seed * 0.48;
+        if (night && storefront && !entrance)
+          group.userData.shops.push([
+            x + t * a - b * 0.61 * side,
+            low + 1.63,
+            z + t * b + a * 0.61 * side,
+            seed > 0.66 ? 0xffdfa8 : 0xffae60,
+          ]);
         // Dressed ground-floor blocks, fluted pilasters and layered belt courses.
         // Set the face forward and return both sides into each door opening.
         if (range < 82 && (storefront || palace) && f === 0) {
@@ -374,7 +393,9 @@ export function bays(group, geometry, night) {
         flat(
           shade ? lighting : trim,
           shade
-            ? 0xe4ac70
+            ? [0xe9a866, 0xffdca1, 0xd18d59, 0xffe6c6, 0xb6b9b1][
+                (id + k + f * 3) % 5
+              ]
             : [0x192129, 0x383633, 0x242521, 0x15191e][(k + id + f) % 4],
           l,
           r,
@@ -429,7 +450,7 @@ export function bays(group, geometry, night) {
         } else {
           // Work behind the actual glazing. Step the stock forward from
           // the back wall and leave alternate bays open for pendant lights.
-          const bakery = id % 8 === 1;
+          const bakery = id % 8 === 1 && (k + id) % 3 !== 0;
           const rows = bakery ? 2 : 1 + ((id + k) % 3);
           const wood = [0x815238, 0x44332a, 0x5b4535][id % 3];
           const counter = low + 0.53;

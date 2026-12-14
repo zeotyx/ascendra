@@ -7,9 +7,9 @@ export function vehicle(wheelData, panels) {
   root.name = "Chassis";
   body.name = "Sprung body";
   root.add(body);
-  let paint = new T.MeshPhysicalMaterial({
-    color: 0xffc404,
-    metalness: 0.145,
+  let paint = new T.MeshPhysicalNodeMaterial({
+    color: 0xffbf02,
+    metalness: 0.218,
     envMapIntensity: 1.55,
     roughness: 0.225,
     clearcoat: 1,
@@ -25,11 +25,11 @@ export function vehicle(wheelData, panels) {
     });
   const black = mat(0x12141a),
     silver = mat(0xb7bdc3, 0.84, 0.21),
-    rubber = mat(0x1c1c20, 0, 0.86),
-    glass = new T.MeshPhysicalMaterial({
+    rubber = mat(0x202023, 0, 0.735),
+    glass = new T.MeshPhysicalNodeMaterial({
       color: 0x304550,
       transparent: true,
-      opacity: 0.31,
+      opacity: 0.245,
       depthWrite: false,
       ior: 1.52,
       clearcoat: 1,
@@ -50,6 +50,7 @@ export function vehicle(wheelData, panels) {
     depthWrite: false,
     side: T.DoubleSide,
   });
+  const titanium = mat(0xa6a098, 0.92, 0.253);
   const graphite = mat(0x28272a, 0.56, 0.41);
   const polished = mat(0xe4e7ed, 0.98, 0.065);
   function mesh(g, m, x = 0, y = 0, z = 0, parent: T.Object3D = body) {
@@ -155,7 +156,13 @@ export function vehicle(wheelData, panels) {
   coach("optic", lens);
   coach("beam", white);
   coach("headlens", optics);
-  coach("cover", optics);
+  const smoked = optics.clone();
+  smoked.color.setHex(0xe4c6bc);
+  smoked.opacity = 0.16;
+  smoked.roughness = 0.064;
+  coach("cover", smoked);
+  coach("blade", graphite);
+  coach("prism", mat(0xbb8874, 0.52, 0.24));
   coach("louvre", mat(0x0e1319, 0.26, 0.32));
   coach("quarter", mat(0x101b26, 0.46, 0.14));
   coach("ruby", red);
@@ -396,7 +403,7 @@ export function vehicle(wheelData, panels) {
         [0.066, 2.362],
         [0.065, 2.354],
       ],
-      silver,
+      titanium,
     );
     tip(
       [
@@ -406,10 +413,18 @@ export function vehicle(wheelData, panels) {
       ],
       graphite,
     );
+    tip(
+      [
+        [0.067, 2.351],
+        [0.067, 2.358],
+        [0.069, 2.361],
+      ],
+      polished,
+    );
     mesh(new T.CircleGeometry(0.056, 44), black, s * 0.085, 0.221, 2.296);
-    let light = new T.SpotLight(0xfff4dd, 0, 90, 0.43, 0.52, 1.5);
+    let light = new T.SpotLight(0xfff3e4, 0, 84, 0.55, 0.88, 1.62);
     light.position.set(0.757 * s, 0.63, -2.05);
-    light.target.position.set(s * 2, 0, -13);
+    light.target.position.set(s * 0.56, 0.09, -16);
     body.add(light, light.target);
     lights.push(light);
     for (let z of [-1.33, 1.33]) {
@@ -428,6 +443,7 @@ export function vehicle(wheelData, panels) {
         g.computeVertexNormals();
         mesh(g, i ? silver : rubber, 0, 0, 0, roll).scale.x = s;
       });
+      coach("knurl", rubber, roll).scale.x = s;
       const [rim, indices] = panels.forged;
       const forged = new T.BufferGeometry();
       forged.setAttribute("position", new T.Float32BufferAttribute(rim, 3));
@@ -789,12 +805,19 @@ export function vehicle(wheelData, panels) {
       mesh(geometry, material, 0, 0, 0, parent);
     }
   }
+  const stopGlow = [-1, 1].map((side) => {
+    const glow = new T.SpotLight(0xff1206, 0, 4.1, 0.94, 0.87, 2);
+    glow.position.set(side * 0.68, 0.613, 2.36);
+    glow.target.position.set(side * 0.72, 0, 3.14);
+    body.add(glow, glow.target);
+    return glow;
+  });
   let lastDial = "";
   return {
     root,
     body,
     lights,
-    reflective: [paint, glass, optics, silver, lens],
+    reflective: [paint, glass, optics, silver, lens, smoked, titanium],
     update(p, speed, rpm, gear, open, on, braking, dt) {
       let i = 0;
       for (let { pivot, z, roll } of wheels) {
@@ -808,10 +831,13 @@ export function vehicle(wheelData, panels) {
             ((open ? -1.18 : 0) - d.rotation.x) * Math.min(1, dt * 5)),
       );
       steering.rotation.z = -p.steer * 2.7;
+      for (const glow of stopGlow)
+        glow.intensity = braking ? 3.5 : on ? 0.68 : 0;
+      red.emissiveIntensity = braking ? 3.3 : on ? 1.12 : 0.34;
       red.emissive.setHex(braking ? 0xff1910 : on ? 0xb11204 : 0x410500);
       white.emissive.setHex(on ? 0xffffff : 0x393834);
       rev.emissive.setHex(p.v < 0 ? 0xffffff : 0x000000);
-      lights.forEach((o) => (o.intensity = on ? 480 : 0));
+      lights.forEach((o) => (o.intensity = on ? 305 : 0));
       let reading = speed + "-" + rpm + "-" + gear;
       if (!ctx || reading === lastDial) return;
       lastDial = reading;

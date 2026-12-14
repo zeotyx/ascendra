@@ -1,3 +1,4 @@
+import { saturation, precipitation } from "./climate";
 import { tram } from "./tram";
 import { bays } from "./bays";
 import { tower, theatre } from "./landmarks";
@@ -307,7 +308,7 @@ function groundTile(net, cx, cz, wet, high, night) {
   function sample(key) {
     return mix(
       texture(load("pave", key), coord.mul(0.34)),
-      texture(load("road", key), coord.mul(0.13)),
+      texture(load("road", key), coord.mul(0.201)),
       a,
     );
   }
@@ -336,9 +337,9 @@ function groundTile(net, cx, cz, wet, high, night) {
     .mul(deposit)
     .mul(tracks.mul(-0.24).add(1))
     .mul(grit.mul(-0.44).add(1))
-    .mul(wet ? 0.405 : 0.695);
+    .mul(mix(0.685, 0.328, saturation));
   const diffuse = sample("diff")
-    .rgb.mul(mix(wet ? 0.94 : 1.24, roadTint, a))
+    .rgb.mul(mix(mix(1.24, 0.81, saturation), roadTint, a))
     .mul(mix(vec3(1), vec3(1.03, 0.96, 0.81), grit))
     .mul(occlusion);
   const ripples = texture(
@@ -365,22 +366,37 @@ function groundTile(net, cx, cz, wet, high, night) {
       .mul(b.mul(-0.75).add(1));
   }
   const arm = sample("arm");
-  const pools = wet
-    ? variation
-        .mul(3.2)
-        .add(broad.mul(1.8))
-        .add(grit.mul(0.42))
-        .smoothstep(0.59, 1.02)
-        .mul(a)
-    : a.mul(0);
-  const rough = arm.g.mul(tracks.mul(a).mul(-0.14).add(1)).mul(wet ? 0.69 : 1);
-  m.roughnessNode = mix(mix(rough, 0.088, pools), 0.115, w);
+  const pools = variation
+    .mul(3.2)
+    .add(broad.mul(1.8))
+    .add(grit.mul(0.61))
+    .add(tracks.mul(0.28))
+    .add(saturation.mul(0.35))
+    .smoothstep(0.76, 1.14)
+    .mul(a)
+    .mul(saturation);
+  const rough = arm.g
+    .mul(tracks.mul(a).mul(-0.14).add(1))
+    .mul(mix(1, 0.51, saturation));
+  m.roughnessNode = mix(mix(rough, 0.102, pools), 0.115, w);
   m.metalness = 0;
+  // Offset circular wave fronts per 45 cm cell, damped toward each rim.
+  const cell = coord.mul(2.2),
+    noise = texture(roadMap, cell.floor().mul(0.071)).rg;
+  const delta = cell.fract().sub(0.5).add(noise.sub(0.35).mul(0.29));
+  const radius = delta.length(),
+    age = time.mul(1.62).add(noise.x.mul(41)).fract();
+  const phase = radius.sub(age.mul(0.4));
+  const slope = sin(phase.mul(65))
+    .mul(phase.abs().mul(-10).add(1).max(0))
+    .mul(age.oneMinus())
+    .mul(precipitation)
+    .mul(pools);
   const surfaceNormal = mix(
     sample("normal").rgb,
     vec3(0.5, 0.5, 1),
     pools.mul(0.92),
-  );
+  ).add(vec3(delta.mul(slope), 0));
   m.normalNode = normalMap(mix(surfaceNormal, ripples, w), vec2(0.65, 0.65));
   m.aoNode = arm.r.pow(1.36).mul(occlusion);
   const g = new T.PlaneGeometry(size, size, 75, 75).rotateX(-Math.PI / 2);
@@ -400,6 +416,7 @@ function groundTile(net, cx, cz, wet, high, night) {
     ).normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
+  m.userData.pavement = true;
   let mesh = new T.Mesh(g, m);
   mesh.receiveShadow = true;
   mesh.userData.reusable = true;
@@ -608,6 +625,7 @@ function districtBays(group, cx, cz, night, high, add, city) {
   function finish() {
     for (const cell of fresh) {
       cell.detail.finish();
+      cell.shops = cell.section.userData.shops;
       cell.meshes = cell.section.children.slice();
       cell.bytes = 0;
       for (const mesh of cell.meshes) {
@@ -645,6 +663,12 @@ function districtBays(group, cx, cz, night, high, add, city) {
         mesh.position.set(cell.x - cx, 0, cell.z - cz);
         group.add(mesh);
       }
+      for (const [x, y, z, color] of cell.shops)
+        group.userData.sources.push({
+          point: new T.Vector3(x + cell.x - cx, y, z + cell.z - cz),
+          color,
+          shop: true,
+        });
       for (const args of cell.pieces) add(...args);
     }
   }
@@ -654,6 +678,7 @@ function districtBays(group, cx, cz, night, high, add, city) {
 export function town(net, group, cx, cz, add, tree, night, wet, high) {
   const { data, height, valid } = net;
   group.userData.shells = [];
+  group.userData.sources = [];
   net.mini ??= raster(data, 0, 0, 3400, 4096, true);
   terrain(net, group, cx, cz, wet, high, night);
   const stone = geometry(
@@ -1255,6 +1280,12 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
     }
     for (const [u, v, t] of lamps(e, valid)) {
       const y = height(u, v);
+      if (night)
+        group.userData.sources.push({
+          point: new T.Vector3(u + b * 1.18 - cx, y + 6.04, v - a * 1.18 - cz),
+          color: t > 12 ? 0xffcf94 : 0xffe0b0,
+          shop: false,
+        });
       add(u, y + 3.16, v, 0.102, 6.32, 0.102, 0x43484d);
       add(
         u + b * 0.59,
