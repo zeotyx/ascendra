@@ -1,3 +1,4 @@
+import {civicSquare} from "./civic";
 import { saturation, precipitation } from "./climate";
 import { tram } from "./tram";
 import { bays } from "./bays";
@@ -305,9 +306,12 @@ function groundTile(net, cx, cz, wet, high, night) {
     a = weights.r,
     b = weights.g,
     w = weights.b;
+  // Fan-pattern granite paving around the square, aligned to the long street.
+  const precinct=net.data.lon===15.779&&Math.abs(cx)<=150&&Math.abs(cz)<=150;
+  const pavingUV=vec2(coord.x.mul(.929).sub(coord.y.mul(.37)),coord.x.mul(.37).add(coord.y.mul(.929)));
   function sample(key) {
     return mix(
-      texture(load("pave", key), coord.mul(0.34)),
+      precinct ? texture(load("setts",key),pavingUV.mul(.4)) : texture(load("pave", key),coord.mul(.34)),
       texture(load("road", key), coord.mul(0.201)),
       a,
     );
@@ -339,7 +343,7 @@ function groundTile(net, cx, cz, wet, high, night) {
     .mul(grit.mul(-0.44).add(1))
     .mul(mix(0.685, 0.328, saturation));
   const diffuse = sample("diff")
-    .rgb.mul(mix(mix(1.24, 0.81, saturation), roadTint, a))
+    .rgb.mul(mix(mix(precinct?1.32:1.24,precinct?.95:.81,saturation), roadTint, a))
     .mul(mix(vec3(1), vec3(1.03, 0.96, 0.81), grit))
     .mul(occlusion);
   const ripples = texture(
@@ -347,7 +351,7 @@ function groundTile(net, cx, cz, wet, high, night) {
     coord.mul(0.011).add(vec2(time.mul(0.006), time.mul(0.003))),
   ).rgb;
   m.colorNode = mix(
-    mix(diffuse, diffuse.mul(vec3(0.24, 0.43, 0.105)), b),
+    mix(diffuse, texture(load("meadow","diff"),coord.mul(.42)).rgb.mul(vec3(.89,1.11,.63)).mul(occlusion), b),
     vec3(0.023, 0.075, 0.09).add(wave.mul(0.26)),
     w,
   );
@@ -371,13 +375,13 @@ function groundTile(net, cx, cz, wet, high, night) {
     .add(broad.mul(1.8))
     .add(grit.mul(0.61))
     .add(tracks.mul(0.28))
-    .add(saturation.mul(0.35))
-    .smoothstep(0.76, 1.14)
+    .add(saturation.mul(0.18))
+    .smoothstep(0.78, 1.31)
     .mul(a)
     .mul(saturation);
   const rough = arm.g
     .mul(tracks.mul(a).mul(-0.14).add(1))
-    .mul(mix(1, 0.51, saturation));
+    .mul(mix(1, 0.63, saturation));
   m.roughnessNode = mix(mix(rough, 0.102, pools), 0.115, w);
   m.metalness = 0;
   // Offset circular wave fronts per 45 cm cell, damped toward each rim.
@@ -698,6 +702,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       roughness: 0.31,
     }),
   );
+  const civic=civicSquare(group,net,cx,cz,night,geometry,add,tree);
   const frontage = districtBays(group, cx, cz, night, high, add, data.lon);
   const wall = geometry(
     group,
@@ -741,7 +746,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
     let stage =
       data.lon === 15.779 && Math.hypot(x + 102, z - 29) < 2 && raw === 22;
     if (stage) theatre(add, height);
-    let h = raw || 10 + (id % 4) * 3,
+    let h = civic?.parcels.get(id) || raw || 10 + (id % 4) * 3,
       base = r.reduce((acc, [x, z]) => acc + height(x, z), 0) / r.length,
       top = base + h,
       floors = Math.max(1, Math.round(h / 3.55)),
@@ -757,13 +762,14 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
     );
     if (stage) tile.setHex(0x617772);
     if (gallery) tile.setHex(0xbab7ae);
+    if(civic?.parcels.has(id)){tile.setHex(0x687569);color.setHex(0xe4c591)}
     let tris = data.roofs[id];
     for (let j = 0; j < tris.length; j += 3) {
       let u = tris[j],
         v = tris[j + 1];
       roof.point(
         u - cx,
-        top + tris[j + 2] * (gallery ? 0.02 : h < 5 ? 0.19 : 0.84),
+        top + tris[j + 2] * (civic?.parcels.has(id)?(id===4922?.49:.05):gallery ? 0.02 : h < 5 ? 0.19 : 0.84),
         v - cz,
         u / 6,
         v / 6,
@@ -865,6 +871,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
             rot,
           );
         }
+        if(civic?.front({id,j,x,z,a,b,side,len,base,top,piece}))continue;
         if (len >= 2.8 && h > 3 && level > 2.65 && ring === r) {
           const cell = frontage.select((x + u) / 2, (z + v) / 2);
           if (cell) {
@@ -1026,12 +1033,13 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       }
     }
   }
-  frontage.finish();
+  frontage.finish();civic?.finish();
   wall.finish();
   roof.finish();
   for (let [, r] of data.g) {
     for (let j = 0; j < r.length; j += 3) {
       let [x, z] = r[j];
+      if(civic&&x>-78&&x<19&&z<31&&z>-31)continue;
       if (distance(x, z) > 330 || valid(x, z)) continue;
       tree(x, z, height(x, z), 0.78 + Math.abs(Math.sin(x)) * 0.56);
     }
@@ -1265,7 +1273,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
     for (let t = 5; t < len - 3; t += 6) {
       let u = x + a * t,
         v = z + b * t;
-      if (!e.one && w > 6)
+      if (!e.one && w > 6 && !(civic&&Math.abs(u+4)<3.8&&Math.abs(v-14)<6))
         add(
           u,
           height(u, v) + 0.021,

@@ -249,7 +249,8 @@ export function traffic(net, group, cx, cz, rail = null) {
       }
       cars.push(car);
     }
-    for (let d = 19; d < len - 10; d += 43) {
+    const schoolSide=net.data.lon===15.779&&Math.abs(line[0][0]-59.15)<.1;
+    for (let d = schoolSide?83:19; d < len - 10; d += schoolSide?6.6:43) {
       let t = d / len,
         p = path.getPoint(t),
         f = path.getTangent(t),
@@ -260,7 +261,7 @@ export function traffic(net, group, cx, cz, rail = null) {
         Math.hypot(x - cx, z - cz) > 200 ||
         !net.clearance(x, z, 2.7) ||
         net.valid(x, z) ||
-        Math.sin(d + p.x) < -0.18
+        (!schoolSide && Math.sin(d + p.x) < -0.18) || (schoolSide&&z < -24)
       )
         continue;
       cars.push({
