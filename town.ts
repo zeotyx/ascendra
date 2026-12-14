@@ -535,6 +535,7 @@ function geometry(group, mat, quads = false) {
 }
 export function town(net, group, cx, cz, add, tree, night, wet, high) {
   const { data, height, valid } = net;
+  group.userData.shells = [];
   net.mini ??= raster(data, 0, 0, 3400, 4096, true);
   terrain(net, group, cx, cz, wet, high, night);
   const stone = geometry(
@@ -563,6 +564,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
     group,
     new T.MeshStandardMaterial({
       map: facade(night),
+      userData: { atlas: true },
       vertexColors: true,
       side: T.DoubleSide,
       roughness: 0.8,
@@ -643,6 +645,16 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
           [u, v] = ring[(j + 1) % ring.length],
           len = Math.hypot(u - x, v - z);
         if (len < 0.1) continue;
+        if (ring === r && distance(x, z) < 238)
+          group.userData.shells.push([
+            x - cx,
+            z - cz,
+            u - cx,
+            v - cz,
+            base,
+            top,
+            color,
+          ]);
         let n = Math.max(1, Math.round(len / (2.85 + 0.22 * (id % 5)))),
           bottom = Math.min(height(x, z), height(u, v), base) - 2;
         if (gallery) {
@@ -933,18 +945,32 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
   }
   // The waterfront planting strip is inferred from photo 07. Follow the
   // west rail, skipping crossings and existing structures.
-  if(data.lon===14.4142){
-    for(const line of data.tram){
-      for(let i=1;i<line.length;i++){
-        const [x,z]=line[i-1],[u,v]=line[i];
-        if(v<=z || Math.abs(x)>35 || Math.abs(z)>345 || Math.abs(u)>36)continue;
-        const len=Math.hypot(u-x,v-z);
-        for(let t=8;t<len-4;t+=14.6){
-          const X=x+(u-x)*t/len-7.9,Z=z+(v-z)*t/len;
-          if(distance(X,Z)>375 || valid(X,Z) || !net.clearance(X,Z,2.1))continue;
-          const y=height(X,Z);
-          tree(X,Z,y,1.21);
-          add(X,y+.021,Z,1.65,.04,1.65,0x493a2b,"box",Math.atan2(u-x,v-z));
+  if (data.lon === 14.4142) {
+    for (const line of data.tram) {
+      for (let i = 1; i < line.length; i++) {
+        const [x, z] = line[i - 1],
+          [u, v] = line[i];
+        if (v <= z || Math.abs(x) > 35 || Math.abs(z) > 345 || Math.abs(u) > 36)
+          continue;
+        const len = Math.hypot(u - x, v - z);
+        for (let t = 8; t < len - 4; t += 14.6) {
+          const X = x + ((u - x) * t) / len - 7.9,
+            Z = z + ((v - z) * t) / len;
+          if (distance(X, Z) > 375 || valid(X, Z) || !net.clearance(X, Z, 2.1))
+            continue;
+          const y = height(X, Z);
+          tree(X, Z, y, 1.21);
+          add(
+            X,
+            y + 0.021,
+            Z,
+            1.65,
+            0.04,
+            1.65,
+            0x493a2b,
+            "box",
+            Math.atan2(u - x, v - z),
+          );
         }
       }
     }

@@ -82,6 +82,7 @@ export function bays(group, geometry, night) {
       metalness: 0.16,
       transparent: true,
       opacity: 0.39,
+      userData: { pane: true },
       depthWrite: false,
       envMapIntensity: 1.2,
     }),

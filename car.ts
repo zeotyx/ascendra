@@ -143,7 +143,7 @@ export function vehicle(wheelData, panels) {
     "seam",
   ])
     coach(key, black);
-  coach("fins",mat(0x45464a,.6,.35));
+  coach("fins", mat(0x45464a, 0.6, 0.35));
   coach("frame", rubber);
   coach("divider", rubber);
   coach("vent", black);

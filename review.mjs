@@ -58,24 +58,34 @@ try {
   };
   if (process.env.AUDIT) {
     await shot("river");
-    if(process.env.AUDIT!=="quick"){
+    if (process.env.AUDIT !== "quick") {
       await key("m");
       await shot("earth");
-      for(const [name,q] of [["centre","50.0849,14.4197"],["forest","49.015,13.50"],["fields","50.113,15.64"],["bled","lake bled"],["square","pardubice"]]){
-        await page.fill("#query",q);
-        await page.waitForFunction(()=>!document.querySelector("#go").disabled,null,{polling:100});
-        await page.evaluate(()=>document.querySelector("#go").click());
-        for(let i=0;i<30;i++){
+      for (const [name, q] of [
+        ["centre", "50.0849,14.4197"],
+        ["forest", "49.015,13.50"],
+        ["fields", "50.113,15.64"],
+        ["bled", "lake bled"],
+        ["square", "pardubice"],
+      ]) {
+        await page.fill("#query", q);
+        await page.waitForFunction(
+          () => !document.querySelector("#go").disabled,
+          null,
+          { polling: 100 },
+        );
+        await page.evaluate(() => document.querySelector("#go").click());
+        for (let i = 0; i < 30; i++) {
           await page.waitForTimeout(100);
           await advance(1600);
-          if(await page.isHidden("#panel"))break;
+          if (await page.isHidden("#panel")) break;
         }
         assert.ok(await page.isHidden("#panel"));
         await shot(name);
         await key("m");
       }
     }
-    assert.deepEqual(errors,[]);
+    assert.deepEqual(errors, []);
     await browser.close();
     process.exit(0);
   }
@@ -211,6 +221,7 @@ try {
       ["low", "0.5", false, false],
       ["balanced", "0.75", false, false],
       ["maximum", "1.5", true, true],
+      ["cinematic", "2", true, true],
       ["detail", "1", true, false],
     ]) {
       const prefs = await page.evaluate((id) => {

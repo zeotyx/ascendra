@@ -1282,6 +1282,7 @@ export function world(
         );
         o.userData.reusable = true;
       }
+      o.userData.canopy=botanical && style!=="bole";
       slot++;
       o.count = a.length;
       a.forEach(([matrix, col], i) => {

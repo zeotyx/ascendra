@@ -153,17 +153,45 @@ try {
       const next = () => new Promise(requestAnimationFrame);
       for (let i = 0; i < 3; i++) await next();
       let previous = await next(),
-        intervals = [];
+        intervals = [],
+        submission = [];
       for (let i = 0; i < count; i++) {
         const now = await next();
         intervals.push(now - previous);
+        if (window.telemetry.submissionMs)
+          submission.push(window.telemetry.submissionMs);
         previous = now;
       }
-      const { backend, loc, speed } = window.telemetry;
+      const {
+        backend,
+        loc,
+        speed,
+        calls,
+        triangles,
+        textures,
+        textureBytes,
+        firstSubmission,
+      } = window.telemetry;
+      const resources = performance.getEntriesByType("resource");
+      const slow = [...intervals]
+        .sort((a, b) => b - a)
+        .slice(0, Math.ceil(count * 0.01));
       const avg = intervals.reduce((a, b) => a + b) / count;
       return {
         backend,
         city: loc.name,
+        calls,
+        triangles,
+        textures,
+        textureBytes,
+        firstSubmission,
+        lastAssetMs: Math.max(...resources.map((v) => v.responseEnd)),
+        meanSubmissionMs: submission.length
+          ? submission.reduce((sum, v) => sum + v, 0) / submission.length
+          : null,
+        slowestPercentFps:
+          (1000 * slow.length) / slow.reduce((sum, v) => sum + v, 0),
+        maxMs: Math.max(...intervals),
         speed,
         width: innerWidth,
         height: innerHeight,

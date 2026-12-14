@@ -1,3 +1,4 @@
+import { streetProbe } from "./probe";
 import { prepareGrove } from "./grove";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { arrivalMap } from "./town";
@@ -77,7 +78,9 @@ async function start() {
     space = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.045, 4000),
     orbit = new T.PerspectiveCamera(40, 1, 0.001, 80);
-  const planting=prepareGrove().catch(()=>console.warn("Using procedural fallback foliage"));
+  const planting = prepareGrove().catch(() =>
+    console.warn("Using procedural fallback foliage"),
+  );
   let env = await new HDRLoader().loadAsync("/pbr/sky.hdr");
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
@@ -100,10 +103,13 @@ async function start() {
   sun.shadow.radius = 1.65;
   // Split the frustum, rather than moving one small square with the chassis.
   const cascades = new CSMShadowNode(sun, {
-    cascades: 2, maxFar: 148, mode: "practical", lightMargin: 85,
+    cascades: 2,
+    maxFar: 148,
+    mode: "practical",
+    lightMargin: 85,
   });
   const splitShadows = !new URLSearchParams(location.search).has("single");
-  if(splitShadows) sun.shadow.shadowNode = cascades;
+  if (splitShadows) sun.shadow.shadowNode = cascades;
   else sun.shadow.autoUpdate = false;
   scene.add(sun, sun.target, skyLight);
   let dir = uniform(new V()),
@@ -143,16 +149,28 @@ async function start() {
     .r.mul(0.78)
     .add(texture(wind, flow.mul(2.4)).r.mul(0.22));
   // Sample a second, displaced stratum towards the sun for self-shading.
-  const cover=texture(wind, flow.mul(0.57).add(vec2(.26,.65)).sub(vec2(time.mul(.00077),0))).r;
-  const sunward=texture(wind,flow.add(dir.xz.mul(.012))).r;
-  const relief=cloud.sub(sunward).mul(1.7).add(.9).clamp(.47,1.42);
-  const ozone=vec3(.012,.024,.002).mul(depth).negate().exp();
+  const cover = texture(
+    wind,
+    flow
+      .mul(0.57)
+      .add(vec2(0.26, 0.65))
+      .sub(vec2(time.mul(0.00077), 0)),
+  ).r;
+  const sunward = texture(wind, flow.add(dir.xz.mul(0.012))).r;
+  const relief = cloud.sub(sunward).mul(1.7).add(0.9).clamp(0.47, 1.42);
+  const ozone = vec3(0.012, 0.024, 0.002).mul(depth).negate().exp();
   skyMat.colorNode = mix(
     skyMat.colorNode.mul(ozone),
     vec3(0.99, 0.967, 0.94)
       .mul(cloud.mul(1.65).mul(relief).add(dot.pow(7)))
       .mul(brightness),
-    cloud.mul(.84).add(cover.mul(.16)).sub(haze).mul(5).clamp().mul(ray.y.smoothstep(0.025, 0.16)),
+    cloud
+      .mul(0.84)
+      .add(cover.mul(0.16))
+      .sub(haze)
+      .mul(5)
+      .clamp()
+      .mul(ray.y.smoothstep(0.025, 0.16)),
   );
   let sky = new T.Mesh(new T.SphereGeometry(2900, 48, 32), skyMat);
   scene.add(sky);
@@ -164,6 +182,7 @@ async function start() {
   await planting;
   let car = vehicle(wheels, { ...panels, grille });
   scene.add(car.root);
+  const probe = streetProbe(renderer, sky, car);
   let oc = document.createElement("canvas");
   oc.width = oc.height = 128;
   let sh = oc.getContext("2d");
@@ -524,7 +543,9 @@ async function start() {
       mark.visible = false;
       $("go").disabled = $("save").disabled = true;
       $("near").hidden = $("laneMap").hidden = true;
-      $("target").textContent = q ? "No matching destination" : "Choose a destination";
+      $("target").textContent = q
+        ? "No matching destination"
+        : "Choose a destination";
       $("arrival").textContent = "";
     }
   };
@@ -694,7 +715,9 @@ async function start() {
   $("map").onclick = () => toggle(true);
   $("info").onclick = () => ($("details").hidden = !$("details").hidden);
   $("reflect").onchange = $("hour").onchange = $("weather").onchange = rebuild;
-  let lastAspect=0,lastFov=0,previewDirty = false;
+  let lastAspect = 0,
+    lastFov = 0,
+    previewDirty = false;
   function showSettings() {
     $("timeLabel").value = $("hour").value.padStart(2, "0") + ":00";
     $("fovLabel").value = $("fov").value + "°";
@@ -931,7 +954,9 @@ async function start() {
     refreshLand();
   }
   let mini = $("mini").getContext("2d");
+  let firstSubmission = 0;
   function frame(now) {
+    const frameStart = performance.now();
     if (interrupted) return;
     requestAnimationFrame(frame);
     let elapsed = prev ? Math.max(0.001, (now - prev) / 1000) : 0.016;
@@ -1087,16 +1112,22 @@ async function start() {
           : +$("fov").value;
     cam.updateProjectionMatrix();
     sky.position.copy(cam.position);
-    if (cascades.camera && (cam.aspect!==lastAspect || Math.abs(cam.fov-lastFov)>0.25)){
+    if (
+      cascades.camera &&
+      (cam.aspect !== lastAspect || Math.abs(cam.fov - lastFov) > 0.25)
+    ) {
       cascades.updateFrustums();
-      lastAspect=cam.aspect; lastFov=cam.fov;
+      lastAspect = cam.aspect;
+      lastFov = cam.fov;
     }
     sun.position.copy(dir.value).multiplyScalar(115).add(car.root.position);
     sun.target.position.copy(car.root.position);
     rain.visible = wet;
     rain.position.set(p.x - cx, (p.y || 0) - ((now * 0.012) % 6), p.z - cz);
     land.tick?.(paused ? 0 : dt, p);
+    probe(cityFor(loc), land, $("reflect").checked, airLight.value);
     renderer.render(scene, cam);
+    firstSubmission ||= performance.now();
     if (!interrupted) $("msg").hidden = true;
     if (now - last > 80) {
       last = now;
@@ -1143,7 +1174,20 @@ async function start() {
         : "";
       instruments(mini, $("tach").getContext("2d"), land, p, rpm);
       Object.assign(window, {
-        telemetry: { ...p, speed, fps, backend, mode, loc, calls:renderer.info.render.drawCalls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures },
+        telemetry: {
+          ...p,
+          speed,
+          fps,
+          backend,
+          mode,
+          loc,
+          calls: renderer.info.render.drawCalls,
+          triangles: renderer.info.render.triangles,
+          textures: renderer.info.memory.textures,
+          textureBytes: renderer.info.memory.texturesSize,
+          submissionMs: performance.now() - frameStart,
+          firstSubmission,
+        },
       });
     }
   }
