@@ -74,60 +74,9 @@ function body() {
   g.computeVertexNormals();
   return g;
 }
-export function traffic(net, group, cx, cz) {
-  const cars = [],
-    routes = new Map();
-  for (let [w, one, line] of net.data.r) {
-    if (w < 5 || !line.some(([x, z]) => Math.hypot(x - cx, z - cz) < 290))
-      continue;
-    let points = line.map(([x, z]) => new T.Vector3(x, 0, z)),
-      path = new T.CurvePath<T.Vector3>();
-    for (let i = 1; i < points.length; i++)
-      path.add(new T.LineCurve3(points[i - 1], points[i]));
-    const first = points[0],
-      key = Math.round(first.x * 10) + "," + Math.round(first.z * 10);
-    if (!routes.has(key)) routes.set(key, []);
-    routes.get(key).push(path);
-    let len = path.getLength();
-    if (len < 47) continue;
-    let seed = Math.abs(Math.sin(line[0][0] * 31 + line[0][1]));
-    if (len > 70)
-      cars.push({
-        path,
-        start: path,
-        len,
-        shift: one ? 0 : w * 0.22,
-        phase: seed,
-        speed: 6 + seed * 3,
-      });
-    for (let d = 19; d < len - 10; d += 43) {
-      let t = d / len,
-        p = path.getPoint(t),
-        f = path.getTangent(t),
-        shift = w / 2 + 1.18;
-      let x = p.x - f.z * shift,
-        z = p.z + f.x * shift;
-      if (
-        Math.hypot(x - cx, z - cz) > 200 ||
-        !net.clearance(x, z, 2.7) ||
-        net.valid(x, z) ||
-        Math.sin(d + p.x) < -0.18
-      )
-        continue;
-      cars.push({ path, len, shift, phase: t, speed: 0 });
-    }
-  }
-  if (!cars.length) return;
-  const shell = new T.InstancedMesh(
-    body(),
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      side: T.DoubleSide,
-      roughness: 0.29,
-      metalness: 0.28,
-    }),
-    cars.length,
-  );
+// Five immutable batches are shared by all city instances. Dispose only the
+// per-neighbourhood transforms and instance colours on a shift.
+function makeFleet() {
   let wheels = [],
     rims = [],
     lamps = [],
@@ -211,21 +160,128 @@ export function traffic(net, group, cx, cz) {
       ),
     );
   }
-  const meshes = [
-    shell,
-    ...[wheels, rims, lamps, brakes].map(
-      (gs, i) =>
-        new T.InstancedMesh(
-          mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g)),
-          new T.MeshStandardMaterial({
-            color: [0x17191e, 0x93969d, 0xf1f6ff, 0xb91212][i],
-            emissive: [0, 0, 0x948875, 0x6a0101][i],
-          }),
-          cars.length,
-        ),
-    ),
+
+  // Belt trim, door shut lines and side repeaters.
+  for (const s of [-1, 1]) {
+    rims.push(
+      new T.BoxGeometry(0.019, 0.023, 2.38).translate(s * 0.851, 0.79, 0.06),
+    );
+    for (const z of [-0.88, 0.16, 0.94]) {
+      wheels.push(
+        new T.BoxGeometry(0.013, 0.48, 0.012).translate(s * 0.865, 0.555, z),
+      );
+    }
+    for (const z of [-0.06, 0.79])
+      rims.push(
+        new T.BoxGeometry(0.03, 0.043, 0.154).translate(s * 0.872, 0.72, z),
+      );
+  }
+  return [
+    {
+      geometry: body(),
+      material: new T.MeshStandardMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        roughness: 0.26,
+        metalness: 0.31,
+      }),
+    },
+    ...[wheels, rims, lamps, brakes].map((gs, i) => ({
+      geometry: mergeGeometries(
+        gs.map((g) => (g.index ? g.toNonIndexed() : g)),
+      ),
+      material: new T.MeshStandardMaterial({
+        color: [0x17191e, 0x93969d, 0xf1f6ff, 0xb91212][i],
+        emissive: [0, 0, 0x948875, 0x6a0101][i],
+        roughness: [0.82, 0.25, 0.17, 0.19][i],
+        metalness: i === 1 ? 0.68 : 0.08,
+      }),
+    })),
   ];
+}
+let fleet: ReturnType<typeof makeFleet>;
+const routeData = new WeakMap();
+function roadPath(line) {
+  let path = routeData.get(line);
+  if (!path) {
+    const points = line.map(([x, z]) => new T.Vector3(x, 0, z));
+    path = new T.CurvePath<T.Vector3>();
+    for (let i = 1; i < points.length; i++)
+      path.add(new T.LineCurve3(points[i - 1], points[i]));
+    routeData.set(line, path);
+  }
+  return path;
+}
+const moving = new WeakMap();
+export function traffic(net, group, cx, cz) {
+  const cars = [],
+    routes = new Map();
+  for (let [w, one, line] of net.data.r) {
+    const active = moving.get(line);
+    if (
+      w < 5 ||
+      (!(active && Math.hypot(active.x - cx, active.z - cz) < 290) &&
+        !line.some(([x, z]) => Math.hypot(x - cx, z - cz) < 290))
+    )
+      continue;
+    const path = roadPath(line);
+    const first = path.getPoint(0),
+      key = Math.round(first.x * 10) + "," + Math.round(first.z * 10);
+    if (!routes.has(key)) routes.set(key, []);
+    routes.get(key).push(path);
+    let len = path.getLength();
+    if (len < 47) continue;
+    let seed = Math.abs(Math.sin(line[0][0] * 31 + line[0][1]));
+    if (len > 70) {
+      let car = moving.get(line);
+      if (!car) {
+        car = {
+          path,
+          start: path,
+          len,
+          shift: one ? 0 : w * 0.22,
+          phase: seed,
+          speed: 6 + seed * 3,
+          seed,
+          velocity: 0,
+        };
+        moving.set(line, car);
+      }
+      cars.push(car);
+    }
+    for (let d = 19; d < len - 10; d += 43) {
+      let t = d / len,
+        p = path.getPoint(t),
+        f = path.getTangent(t),
+        shift = w / 2 + 1.18;
+      let x = p.x - f.z * shift,
+        z = p.z + f.x * shift;
+      if (
+        Math.hypot(x - cx, z - cz) > 200 ||
+        !net.clearance(x, z, 2.7) ||
+        net.valid(x, z) ||
+        Math.sin(d + p.x) < -0.18
+      )
+        continue;
+      cars.push({
+        path,
+        len,
+        shift,
+        phase: t,
+        speed: 0,
+        seed: Math.abs(Math.sin(d + p.x)),
+      });
+    }
+  }
+  if (!cars.length) return;
+  fleet ??= makeFleet();
+  const meshes = fleet.map(
+    ({ geometry, material }) =>
+      new T.InstancedMesh(geometry, material, cars.length),
+  );
+  const shell = meshes[0];
   for (let o of meshes) {
+    o.userData.sharedTraffic = true;
     o.receiveShadow = true;
     o.castShadow = o === shell;
     o.frustumCulled = false;
@@ -235,13 +291,27 @@ export function traffic(net, group, cx, cz) {
     shell.setColorAt(
       i,
       new T.Color(
-        [0x525965, 0xf1f3eb, 0x812d29, 0x8e9ba8, 0x233d60, 0x3e4543][i % 6],
+        [0x525965, 0xf1f3eb, 0x812d29, 0x8e9ba8, 0x233d60, 0x3e4543][
+          Math.floor(car.seed * 53) % 6
+        ],
       ),
     ),
   );
   let tmp = new T.Object3D();
 
+  // Bucket the previous positions once per frame. A 20 m cell covers the
+  // maximum follow distance at cruising speed including the standstill gap.
+  const buckets = new Map<number, number>();
+  const nextIndex = new Int32Array(cars.length);
+  const cell = (x, z) => Math.floor(x / 20) * 1024 + Math.floor(z / 20);
   return function tick(dt, driver) {
+    buckets.clear();
+    cars.forEach((car, i) => {
+      if (car.x === undefined) return;
+      const key = cell(car.x, car.z);
+      nextIndex[i] = buckets.get(key) ?? -1;
+      buckets.set(key, i);
+    });
     cars.forEach((car, i) => {
       if (!car.speed && car.done) return;
       let t = car.phase;
@@ -252,11 +322,38 @@ export function traffic(net, group, cx, cz) {
       let dx = driver.x - x,
         dz = driver.z - z,
         gap = dx * f.x + dz * f.z;
-      if (
-        car.speed &&
-        !(gap > 0 && gap < 10 && Math.abs(dx * f.z - dz * f.x) < 2.1)
-      ) {
-        car.phase = Math.min(1, t + (dt * car.speed) / car.len);
+      if (car.speed && car.done) {
+        let free =
+          gap > 0 && Math.abs(dx * f.z - dz * f.x) < 2.1 ? gap : Infinity;
+        // Check a short following corridor, including parked vehicles.
+        const key = cell(x, z);
+        for (let a = -1; a <= 1; a++)
+          for (let b = -1; b <= 1; b++)
+            for (
+              let n = buckets.get(key + a * 1024 + b) ?? -1;
+              n >= 0;
+              n = nextIndex[n]
+            ) {
+              if (n === i) continue;
+              const other = cars[n];
+              const u = other.x - x,
+                v = other.z - z;
+              const ahead = u * f.x + v * f.z;
+              if (
+                ahead > 0 &&
+                ahead < free &&
+                Math.abs(u * f.z - v * f.x) < 1.9
+              )
+                free = ahead;
+            }
+        const target = Math.min(car.speed, Math.max(0, (free - 5) * 0.82));
+        car.velocity += T.MathUtils.clamp(
+          target - car.velocity,
+          -6 * dt,
+          2.4 * dt,
+        );
+        const travel = Math.min(car.velocity * dt, Math.max(0, free - 4.9));
+        car.phase = Math.min(1, t + travel / car.len);
         if (car.phase >= 1) {
           const last = car.path.getPoint(1);
           const next = routes.get(
@@ -265,23 +362,45 @@ export function traffic(net, group, cx, cz) {
           const continuation = next?.find(
             (q) => q !== car.path && q.getTangent(0).dot(f) > -0.45,
           );
-          if (continuation) {
+          if (continuation && continuation.getLength() > 0.1) {
             car.path = continuation;
             car.len = continuation.getLength();
             car.phase = 0;
-          } else if (Math.hypot(dx, dz) > 115) {
+          } else if (
+            Math.hypot(dx, dz) > 115 &&
+            Math.hypot(
+              driver.x - car.start.getPoint(0).x,
+              driver.z - car.start.getPoint(0).z,
+            ) > 115
+          ) {
             car.path = car.start;
             car.len = car.path.getLength();
             car.phase = 0;
           }
         }
       }
-      tmp.position.set(x - cx, net.height(x, z), z - cz);
+      car.nextX = x;
+      car.nextZ = z;
+      const base = net.height(x, z);
+      tmp.position.set(x - cx, base, z - cz);
+      tmp.scale.set(
+        0.97 + car.seed * 0.06,
+        0.95 + car.seed * 0.19,
+        0.92 + car.seed * 0.17,
+      );
+      tmp.rotation.order = "YXZ";
+      tmp.rotation.x = Math.atan(
+        (net.height(x + f.x, z + f.z) - net.height(x - f.x, z - f.z)) / 2,
+      );
       tmp.rotation.y = Math.atan2(-f.x, -f.z);
       tmp.updateMatrix();
       for (let o of meshes) o.setMatrixAt(i, tmp.matrix);
       car.done = true;
     });
+    for (const car of cars) {
+      car.x = car.nextX;
+      car.z = car.nextZ;
+    }
     for (let o of meshes) o.instanceMatrix.needsUpdate = true;
   };
 }

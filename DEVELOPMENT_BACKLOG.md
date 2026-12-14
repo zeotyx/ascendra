@@ -13,3 +13,4 @@
 - Completed terrain reuse, typed geometry, lighting and quality presets. Remaining shift costs need incremental facade and road batching.
 - Driveline, combined grip and sweep regression tests pass. Further work includes per-wheel slip, limited-slip differential and contact impulses.
 - Added preflight and retry for mapped roads. Remaining navigation work includes visualizing mapped bounds and a continuous descent.
+- Traffic still needs signal logic and player contact response. Route continuation depends on matching OSM endpoints.

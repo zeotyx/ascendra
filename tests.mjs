@@ -261,3 +261,44 @@ test("duplicate city loads share work and allow retry after corrupt elevation", 
   assert.ok(cityFor(loc).spawn());
   assert.equal(cityFor(other), cityFor(loc));
 });
+
+test("traffic keeps position and paint across an origin shift and queues behind the driver", async () => {
+  const { traffic } = await import("./traffic.ts");
+  const { Group, Matrix4, Color } = await import("three/webgpu");
+  const net = {
+    data: {
+      r: [
+        [
+          6,
+          true,
+          [
+            [0, 0],
+            [0, -220],
+          ],
+        ],
+      ],
+    },
+    valid: () => true,
+    clearance: () => false,
+    height: () => 0,
+  };
+  const group = new Group(),
+    driver = { x: 0, z: -25 };
+  const first = traffic(net, group, 0, 0);
+  for (let i = 0; i < 600; i++) first(1 / 60, driver);
+  const read = (group) => {
+    const m = new Matrix4(),
+      c = new Color();
+    group.children[0].getMatrixAt(0, m);
+    group.children[0].getColorAt(0, c);
+    return { z: m.elements[14], color: c.getHex() };
+  };
+  const start = read(group);
+  assert.ok(start.z < -19 && start.z > -20.2);
+  const next = new Group();
+  traffic(net, next, 0, -108)(0, driver);
+  const end = read(next);
+  assert.ok(Math.abs(start.z - (end.z - 108)) < 0.01);
+  assert.equal(start.color, end.color);
+  assert.equal(next.children[0].geometry, group.children[0].geometry);
+});

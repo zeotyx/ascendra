@@ -7,3 +7,4 @@
 - Applied asphalt wear to mapped roads, varied damp roughness, tied twilight to sun elevation and added Low and Ultra presets.
 - Replaced constant forward acceleration with an approximate torque curve, gear changes, drag, launch coupling and combined tire demand. Added swept clearance checks, grade holding, pitch response from actual acceleration, and common engine speed for HUD, cockpit and audio.
 - Check mapped lane availability, distance and bearing before travel. Share duplicate downloads, reject incomplete elevation files and allow retries without discarding the active drive.
+- Reused five traffic batches and cached paths. Retained moving vehicle state and paint across neighborhood shifts. Added grade alignment, following gaps and distance checks before recycling.

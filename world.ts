@@ -1100,6 +1100,7 @@ export function world(
       group.children.forEach((o: any) => {
         if (o.userData.reusable) return;
         o.dispose?.();
+        if (o.userData.sharedTraffic) return;
         resources.add(o.geometry);
         resources.add(o.material);
       });
