@@ -29,8 +29,20 @@ export function localRelief(loc, x, z) {
   let m = (40075016.686 * Math.cos((loc.lat * Math.PI) / 180)) / 262144;
   return sample(a, 160, 80 + x / m, 80 + z / m);
 }
+let planetHeights: Int16Array;
+// Coarse biome cue only. The ground collision surface remains independent.
+export function regionalElevation(lat, lon) {
+  if (!planetHeights) return 0;
+  const row =
+    512 *
+    (1 -
+      Math.asinh(Math.tan((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)) /
+        Math.PI);
+  return sample(planetHeights, 1024, ((lon + 180) / 360) * 1023, row) ?? 0;
+}
 export async function globe(planet) {
   let dem = await read("world");
+  planetHeights = dem;
   let g = new T.SphereGeometry(1, 768, 384);
   let p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {

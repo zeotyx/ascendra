@@ -1,7 +1,7 @@
 import { grove, botanicalGeometry } from "./grove";
 import { cityFor } from "./network.mjs";
 import { releaseGround, town } from "./town";
-import { localRelief } from "./relief";
+import { localRelief, regionalElevation } from "./relief";
 import {
   load,
   tileOrigin,
@@ -336,13 +336,28 @@ export function world(
       Math.sin(x * 0.46 + z * 0.2) * 0.21;
     return edge * bump;
   }
+  const regionHeight = regionalElevation(loc.lat, loc.lon);
+  const wooded =
+    regionHeight > 480 && regionHeight < 1850 && Math.abs(loc.lat) < 65;
   function grassMaterial(m) {
     const uv = positionWorld.add(tileOrigin).xz;
     const albedo = load("meadow", "diff");
     const detail = texture(albedo, uv.mul(0.33)).rgb;
     const macro = texture(albedo, uv.yx.mul(0.028)).rgb;
     const tint = macro.g.mul(3.9).add(0.52).clamp(0.65, 1.45);
-    m.colorNode = detail.mul(tint).mul(wet ? 0.76 : 1.28);
+    const vitality = texture(albedo, uv.mul(0.009))
+      .g.mul(3.2)
+      .add(wooded || lake ? 0.53 : 0.19)
+      .clamp();
+    const growth = mix(
+      vec3(0.81, 1.05, 0.74),
+      vec3(0.39, 1.37, 0.56),
+      vitality,
+    );
+    m.colorNode = detail
+      .mul(growth)
+      .mul(tint)
+      .mul(wet ? 0.76 : 1.28);
     m.aoNode = texture(load("meadow", "arm"), uv.mul(0.33)).r;
     m.normalNode = normalMap(
       texture(load("meadow", "normal"), uv.mul(0.33)),
@@ -912,7 +927,7 @@ export function world(
           add(s * 5.96, 2.86, z + 9.15, 0.168, 0.168, 0.055, 0x53ff90, "lit");
         }
       }
-    if (!city)
+    if (!city && (!grove || dry || lake))
       for (let i = 0; i < 1300; i++) {
         let x = cx + rand() * 950 - 475,
           z = cz + rand() * 980 - 490;
@@ -925,6 +940,8 @@ export function world(
       }
     // Stable stands outside the road reservations. Keep open patches.
     if (grove && !city && !dry && !lake) {
+      // Absolute cell seeds prevent stands jumping when the local origin
+      // changes. Open valley floors alternate with denser hill woodland.
       for (let i = Math.floor(cx / 43) - 9; i <= Math.floor(cx / 43) + 9; i++)
         for (
           let j = Math.floor(cz / 43) - 9;
@@ -935,20 +952,35 @@ export function world(
             Math.imul(i + 1, 23131) ^
             Math.imul(j + 77, 87117) ^
             Math.round(loc.lon * 1000);
-          if (
-            Math.sin(i * 0.68 + loc.lat) + Math.cos(j * 0.81 - loc.lon) <
-            0.48
-          )
-            continue;
-          for (let k = 0; k < 14; k++) {
+          const density =
+            Math.sin(i * 0.68 + loc.lat) + Math.cos(j * 0.81 - loc.lon);
+          const cluster = wooded ? density > -1.65 : density > 0.93;
+          const count = cluster ? (wooded ? 27 : 13) : wooded ? 6 : 1;
+          for (let k = 0; k < count; k++) {
             const x = i * 43 + rand() * 43,
               z = j * 43 + rand() * 43;
             if (
               (!water || x > 9 || x < -span - 9) &&
-              Math.abs(street(x)) > 10 &&
+              Math.abs(street(x)) > 7.8 &&
               !cross(x, z)
-            )
-              tree(x, z, 0, 0.68 + rand() * 0.63);
+            ) {
+              const scale = 0.62 + rand() * 0.78;
+              tree(x, z, 0, scale);
+              if (cluster && k % 4 === 0) {
+                const h = 1.6 + rand() * 1.7;
+                add(
+                  x,
+                  groundDetail(x, z) - 0.63,
+                  z,
+                  h * 0.78,
+                  h * 0.52,
+                  h * 0.72,
+                  0xd3cd90,
+                  "farCrown",
+                  x + z,
+                );
+              }
+            }
           }
         }
     }
@@ -1084,7 +1116,7 @@ export function world(
             let X = 11 + rand() * 180,
               Z = cz + rand() * 590 - 295;
             if (Math.abs(mod(Z + 58, spacing)) > 9) {
-              let height = 6 + rand() * 12;
+              let height = 7 + rand() * 12;
               if (grove)
                 add(
                   X,
@@ -1282,7 +1314,7 @@ export function world(
         );
         o.userData.reusable = true;
       }
-      o.userData.canopy=botanical && style!=="bole";
+      o.userData.canopy = botanical && style !== "bole";
       slot++;
       o.count = a.length;
       a.forEach(([matrix, col], i) => {

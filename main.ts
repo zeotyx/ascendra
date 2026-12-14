@@ -215,7 +215,7 @@ async function start() {
     planet.material.map = t;
     planet.material.needsUpdate = true;
   });
-  globe(planet).catch(error);
+  const planetReady = globe(planet).catch(error);
   const mist = new T.MeshLambertNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -926,7 +926,7 @@ async function start() {
     lon: f[3],
     kind: 0,
   };
-  await loadCity(initial);
+  await Promise.all([planetReady, loadCity(initial)]);
   await loadRegion(initial.kind);
   spawn(initial);
   let prev = 0,
