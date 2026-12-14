@@ -1,3 +1,17 @@
+# Smetanovo square and Prague quay • 14 December 2026
+
+Launch Play-Orbit-Drive beside dist and press M to select Pardubice. See checks/Civic.jpg with Embankment left and this revision right. Rows show the east view, school, garden, chase, rain at night, Prague street axis, bridge and quay. Source branch codex/orbit-drive-overnight contains full captures. Reference photographs are excluded.
+On the RTX 3050 Laptop, 1080p High WebGPU, three-second drives averaged 60.23 FPS in Prague and 60.01 FPS in Pardubice. The respective 1% lows were 48.19 and 41.75 FPS. Prague to Pardubice and back worked. CPU-only neighborhood regeneration after initial load took up to 143 ms in each city. Type check, 24 tests, build, motion and runtime verification passed.
+
+
+The existing mapped spawn is correct. Local metres x 3.541, z 9.011, heading 248.55°, chase vertical FOV 62°. A01 inspection uses approximately (-3,13), bearing 6°, vertical FOV 36°. See bench.mjs for the other lenses. All eight paired camera vectors matched within 0.0001. These are inspection views and normal chase captures, not surveyed camera stations.
+
+- civic.ts uses the existing mapped municipal office group 4922/3818 (ČÚZK BU.2600060), school 4310/529/4923 (BU.2595280) and theatre 5060. Apertures, brick courses, stone base, parapets, doors, paths and tree rows were estimated from photos. square.py generated Smetanovo.blend and public/square.json using background Blender because the DCC endpoint was unavailable.
+- quay.ts covers selected theatre edges 5960/6238/6165 (BU.2292980) and adjacent blocks 5961/4589/5248/4590/4592. Southbound toward 165° the river is on the right. Roof ornament, colours and bay widths are interpretations. B04 corner identification remains unresolved. The new treatments depend on local polygon IDs. Recheck before replacing map extracts.
+- SHUTO ran in WebGL fallback. Its low roadside detail, stronger paint highlights and stable framing make motion read well. Used original near-road fittings, surface breakup and paving changes here. Vehicle, camera, physics and renderer options preserved. Compared with A01/A04 the curb curves, tree canopy and parked-car density still need work. C01 highlights are more fragmented than our wet road. Surrounding streets remain partly generic.
+
+Reproduce from the source with npm ci, npm run check, npm test, npm run build, node motion.mjs and node verify_runtime.mjs. On this Linux host export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json. Run NATIVE=1 node bench.mjs civic-repeat then NATIVE=1 FULL=1 OFFLINE=1 CITIES=1 node play.mjs with ../shots present. Run node profile.mjs for CPU rebuild costs. checks/civic-results.txt uses browser frame intervals for fixed cameras. Texture and heap counters are estimates, not total VRAM. Short runs exclude long-distance streaming stalls. Next prioritize reducing synchronous rebuild time and matching the remaining square curbs and school corner before extending coverage. Earlier notes follow.
+
 # Embankment lighting and coachwork • 14 December 2026
 
 Continue on `codex/orbit-drive-overnight`. The supplied Full ZIP contained the complete bundle at `8390c29a4b5e594565fe4618641291eb29ac19d4`. Its build and the attached Linux package shared the exact JS SHA-256 316ed639ce85c93f4c71b9ce21b3ec59896d1fbb5cec0d1243cd9a650ac3fbc3. The next two commits capture baseline evidence and implementation. All changes are local. Use the latest bundle tip for this revision. Earlier notes below are historical.
