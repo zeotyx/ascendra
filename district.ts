@@ -12,7 +12,7 @@ import {
 export const tileOrigin = uniform(new T.Vector3());
 const loader = new T.TextureLoader();
 const textures = new Map();
-function load(kind, slot) {
+export function load(kind, slot) {
   let url = "/pbr/" + kind + "-" + slot + ".jpg";
   if (!textures.has(url)) {
     let t = loader.load(url);

@@ -1,3 +1,4 @@
+import {cityFor} from "./network.mjs";import {town} from "./town";
 import { localRelief } from "./relief";
 import { tileOrigin, surfaceMaterial, frontage, roadside } from "./district";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -153,7 +154,8 @@ const maps = [0, 1, 2, 3].map(pattern);
 let mirror: any;
 const bank = new Map<string, any>();
 let bankKey = "";
-export function world(scene, loc, cx, cz, night, wet, reflections = true) {
+export function world(scene, loc, cx, cz, night, wet, reflections = true,high=false) {
+ const net=cityFor(loc);let mapped;
   let group = new T.Group();
   scene.add(group);
   let pr = loc.kind == 0,
@@ -297,6 +299,7 @@ export function world(scene, loc, cx, cz, night, wet, reflections = true) {
       );
   }
   let ground = dry ? 0xb46a42 : city ? 0x9a9281 : 0x718446;
+  if(net){mapped=town(net,group,cx,cz,add,tree,night,wet,high)}else{
   for (let side of water ? [1, -1] : [1]) {
     let start = water ? (side == 1 ? -8 : -span + 8) : cx - 2000;
     add(start + side * 2000, -0.52, cz, 4000, 1, 4000, ground);
@@ -854,6 +857,7 @@ export function world(scene, loc, cx, cz, night, wet, reflections = true) {
       add(x + i, 53, z + 10, 5, 21, 5, 0x334640, "cone");
     }
   }
+  }
   for (let [style, all] of batches) {
     let sections = new Map();
     for (let obj of all) {
@@ -1018,7 +1022,9 @@ export function world(scene, loc, cx, cz, night, wet, reflections = true) {
     water,
     span,
     city,
+    ...(net?{mini:mapped.mini,height:net.height,clear:net.clear,elevation:net.elevation,valid:net.valid,water:false}:{}),
     dispose() {
+      mapped?.release();
       scene.remove(group);
       let resources = new Set<any>();
       group.children.forEach((o: any) => {

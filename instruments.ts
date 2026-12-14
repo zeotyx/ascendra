@@ -6,11 +6,12 @@ export function instruments(m, t, land, p, rpm) {
   m.translate(179, 97);
   m.scale(1.34, 1.34);
   m.translate(-p.x, -p.z);
+  if(land.mini)m.drawImage(land.mini,-1700,-1700,3400,3400);
   if (land.water) {
     m.fillStyle = "#235477";
     m.fillRect(-land.span + 8, p.z - 100, land.span - 16, 200);
   }
-  for (let [x, z, w, d, k] of land.plan) {
+  for (let [x, z, w, d, k] of land.mini?[]:land.plan) {
     if (Math.abs(x - p.x) > 140 + w / 2 || Math.abs(z - p.z) > 83 + d / 2)
       continue;
     if (k === "crown") {

@@ -6,12 +6,12 @@ export function vehicle(wheelData, panels) {
     body = new T.Group();
   root.add(body);
   let paint = new T.MeshPhysicalMaterial({
-    color: 0xffba04,
+    color: 0xffc20a,
     metalness: 0.26,
     envMapIntensity: 1.55,
-    roughness: 0.23,
+    roughness: 0.185,
     clearcoat: 1,
-    clearcoatRoughness: 0.11,
+    clearcoatRoughness: 0.078,
     side: T.DoubleSide,
   });
   const mat = (color, metalness = 0.1, roughness = 0.4) =>
@@ -23,11 +23,11 @@ export function vehicle(wheelData, panels) {
     });
   const black = mat(0x12141a),
     silver = mat(0xb7bdc3, 0.84, 0.21),
-    rubber = mat(0x141418, 0, 0.8),
+    rubber = mat(0x1c1c20, 0, 0.86),
     glass = new T.MeshPhysicalMaterial({
       color: 0x273b4d,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.27,
       depthWrite: false,
       ior: 1.52,
       clearcoat: 1,
@@ -118,10 +118,12 @@ export function vehicle(wheelData, panels) {
   for (let i = -3; i <= 3; i++)
     box(i * 0.19, 0.132, 2.12, 0.021, 0.111, 0.42, black);
   box(0, 0.735, 2.258, 1.71, 0.016, 0.035, black);
-  box(0, 0.424, 2.218, 1.78, 0.57, 0.104, paint);
+  if(panels.bumper){
+    coach("bumper",paint);coach("surround",black);coach("ruby",red);coach("crystal",rev)
+  }else box(0, 0.424, 2.218, 1.78, 0.57, 0.104, paint);
   box(0, 0.266, -2.236, 1.44, 0.248, 0.108, paint);
   box(0, 0.301, -2.293, 0.886, 0.19, 0.02, black);
-  box(0, 0.597, 2.279, 1.837, 0.17, 0.028, black);
+  box(0, 0.597, 2.279, panels.bumper?.97:1.837, 0.17, 0.028, black);
   box(0, 0.414, 2.29, 0.505, 0.11, 0.015, white);
   box(0, 0.182, 2.27, 0.94, 0.13, 0.06, black);
   box(0, 1.111, 0.14, 1.31, 0.016, 0.78, black);
@@ -346,7 +348,7 @@ export function vehicle(wheelData, panels) {
         0.012,
         gun,
       );
-    for (let k = 0; k < 6; k++)
+    if(!panels.bumper)for (let k = 0; k < 6; k++)
       box(0.704 * s, 0.56 + k * 0.019, 2.322, 0.35, 0.004, 0.005, red);
     mesh(
       new T.TorusGeometry(0.07, 0.009, 12, 40),
@@ -358,10 +360,17 @@ export function vehicle(wheelData, panels) {
 
     box(s * 0.669, 0.289, -2.266, 0.343, 0.17, 0.061, black).rotation.y =
       -s * 0.18;
-    box(s * 0.709, 0.38, 2.28, 0.392, 0.232, 0.037, black);
+    box(s * 0.696, 0.38, 2.292, 0.405, 0.243, 0.039, black).rotation.y=s*.14;
+    if(panels.bumper){
+      for(let j=0;j<4;j++){
+        let x=.594+j*.088
+        box(s*x,.608,2.345-.079*(x/.95)**8,.011,.136,.009,black)
+      }
+      for(let k=0;k<5;k++)bead(Array.from({length:10},(_,i)=>{let x=.61+i*.033;return [s*x,.565+k*.022,2.344-.079*(x/.95)**8]}),.003,red)
+    }
     for (let i = 0; i < 7; i++)
-      box(s * 0.714, 0.29 + 0.03 * i, 2.303, 0.363, 0.008, 0.01, rubber);
-    for (let i = 0; i < 4; i++)
+      box(s * 0.696, 0.29 + 0.03 * i, 2.314, 0.38, 0.008, 0.01, rubber).rotation.y=s*.14;
+    if(!panels.bumper)for (let i = 0; i < 4; i++)
       box(
         s * (0.55 + i * 0.094),
         0.611,
