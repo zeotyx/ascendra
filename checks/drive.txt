@@ -1,0 +1,40 @@
+[ 'nvidia', 'ampere', '', false ]
+WebGPU
+position 2.6401791431254944 -114.58228049230154 0.1569156516814762
+mapped-prague [ 0, 59.86818922443762, 'Prague' ]
+prague {
+  distance: 38.24959402575613,
+  peak: 94,
+  frames: 182,
+  average: 60.473152578423225,
+  low: 49.875311721161594,
+  p95: 19,
+  max: 20.399999999441206
+} {
+  usedSize: 94055844,
+  totalSize: 162037760,
+  embedderHeapUsedSize: 6745888,
+  backingStorageSize: 101512093
+}
+moving-prague [ 94, 59.990090386159956, 'Prague' ]
+mapped-cockpit [ 0, 59.984096104055084, 'Prague' ]
+mapped-car [ 0, 59.88381001188565, 'Prague' ]
+position 3.540618364389315 9.010957638279917 -1.9451875564453274
+mapped-pardubice [ 0, 59.97037822067369, 'Pardubice' ]
+pardubice {
+  distance: 35.92322942995371,
+  peak: 91,
+  frames: 181,
+  average: 60.019232682310815,
+  low: 47.058823530442986,
+  p95: 19.600000000558794,
+  max: 22.299999999813735
+} {
+  usedSize: 152156036,
+  totalSize: 203993088,
+  embedderHeapUsedSize: 8850152,
+  backingStorageSize: 238440706
+}
+moving-pardubice [ 92, 60.007354897347874, 'Pardubice' ]
+position 2.6401791431254944 -114.58228049230154 0.1569156516814762
+mapped-prague [ 0, 59.991465296455395, 'Prague' ]

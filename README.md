@@ -16,7 +16,7 @@ NASA Visible Earth Blue Marble July (supplied JPEG and reduced boot texture). Na
 
 ## Graphics revision
 
-The packaged game requires no build tools. Waterfront.blend is the editable vehicle assembly and Waterfront.glb is its portable static counterpart. The browser uses baked panels, wheel and grille data and adds dynamic instruments and animation. Developer instructions are in HANDOFF.md.
+The packaged game requires no build tools. Embankment.blend is the editable vehicle assembly and Embankment.glb is its portable static counterpart. The browser uses baked panels, wheel and grille data and adds dynamic instruments and animation. Developer instructions are in HANDOFF.md.
 
 Optional asset rebuilds use `node assets.mjs` for Poly Haven and `node build-relief.mjs` for elevation tiles. They require a network connection. The actual game only reads local files. The world dataset is 1024 × 1024 signed metres in Web Mercator with polar clamping. Four regional 160 × 160 patches supply terrain context independently of the generated street profile.
 
@@ -37,3 +37,7 @@ The new red and cream tram follows the mapped Prague embankment tracks. Its shut
 See [the gameplay comparison](Evidence/Overnight/Comparison.jpg), [performance and continuation notes](HANDOFF.md) and [credits](CREDITS.md). The earlier machine-specific results in archived notes describe previous versions.
 
 See [matched car and street views](Evidence/Waterfront/Comparison.jpg), [regional comparisons](Evidence/Waterfront/Regions.jpg), [studio renders](Evidence/Waterfront/Studio.jpg) and [asset sources](ASSET-MANIFEST.md).
+
+## Embankment lighting update
+
+For a nighttime drive in Pardubice, press Esc, set the time to 23 and select Rain. Resume and press L to turn on your headlights. High, Ultra and Cinematic enable screen-space wet reflections and ambient occlusion on WebGPU when reflections are enabled. The fallback uses local probes. See [the matched daylight, vehicle and weather comparisons](checks/Comparison.jpg).

@@ -1,3 +1,53 @@
+# Embankment lighting and coachwork • 14 December 2026
+
+Continue on `codex/orbit-drive-overnight`. The supplied Full ZIP contained the complete bundle at `8390c29a4b5e594565fe4618641291eb29ac19d4`. Its build and the attached Linux package shared the exact JS SHA-256 316ed639ce85c93f4c71b9ce21b3ec59896d1fbb5cec0d1243cd9a650ac3fbc3. The next two commits capture baseline evidence and implementation. All changes are local. Use the latest bundle tip for this revision. Earlier notes below are historical.
+
+Run the included Play-Orbit-Drive beside dist. For the strongest comparison select Pardubice, Esc, 23:00 and Rain, then resume and toggle the lights with L. Use High or above with reflections on and WebGPU available. WebGL2 retains the environmental probe and local lights. The URL flag ?direct bypasses the extra WebGPU passes for diagnosis.
+
+## Changed systems
+
+- optics.ts combines a half-resolution GTAO pass, normal and roughness attachment and wet SSR with the existing HDR/probe shading. climate.ts manages nearest fixture lights, humidity halos, exposure-related weather inputs, world-space precipitation, contact spray and object-space beads. main.ts adapts exposure over time and revises sky fill and contact shadows. town.ts uses world-anchored wetness, wear, gutters, wheel tracks and expanding wave normals. Water accumulates and dries on mapped pavement.
+- bays.ts and town.ts carry storefront emitters through the facade cache. Display stock, back-wall depth, glazing, stone staining and lit room colors vary. tram.ts curves end sections and adds headlight trim. world.ts varies woodland borders and lakeshore planting using the bundled botanical assets.
+- coachwork.py and car.ts remain authoritative. Rear reference 14 shows a wide haunch, flush divided lamps and a dark engine cover. The precise haunch height, lamp depth, facets and seals are inferred. New Embankment.blend and Embankment.glb are an independent editable assembly and exchange file. Original Waterfront.blend is untouched. Background Blender 5.2.3 was used because the live gateway was unavailable. The modeling skill audit and GLB reimport agreed on 206,814 triangles, hierarchy, materials and transforms, up from 191,806. Open surfaces and untextured parts remain. Steering and suspension sweep reported 0.349 m radial extent against 0.375 m and minimum eye distance 0.288 m.
+- The browser loads public/body.json with wheel and grille data and assembles it in car.ts. The loaded body hash matched the export in both browser backends. Runtime node materials, lighting, telemetry and dynamic motion are separate from the GLB. Keep using fresh filenames for future Blender exports and update verify_runtime.mjs when promoting an assembly.
+
+## Reproduce
+
+Use the repository root with installed dependencies or npm ci. Node 26.12.1 was used locally. Run npm run check, npm test, npm run build, node motion.mjs and node verify_runtime.mjs. All passed, including 24 tests. Vite still reports the large JS bundle. For the same NVIDIA Linux machine run the following separately.
+
+```sh
+mkdir -p ../shots
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+export NATIVE=1 FULL=1 OFFLINE=1
+node bench.mjs repeat
+node bench.mjs profile
+node bench.mjs wet-cost
+NATIVE= ONLY=river,rain node bench.mjs fallback
+CITIES=1 node play.mjs
+CITIES=1 STORM=1 node play.mjs
+node profile.mjs
+```
+
+See checks/Comparison.jpg and the full-resolution checks/before and checks/after pairs. Each row is earlier on the left and revised on the right. The harness freezes traffic and slope acceleration for repeatability and resets wetness on clear captures. All ten camera modes, positions and body angles agreed within 0.000001. Cloud and rain phases can vary. The earlier capture harness is stored at 86c11e9. Production driving uses play.mjs without those changes.
+
+## Measurements and remaining work
+
+RTX 3050 Laptop 6 GB, Chromium, NVIDIA Ampere WebGPU, High 1920 × 1080. Each fixed run used 180 intervals after warmup. GPU is the mean of resolved render timestamps. CPU measures frame start through render submission. Texture MiB is the renderer estimate.
+
+| View | GPU ms before / after | CPU ms before / after | Draw calls after | Triangles after | Texture MiB before / after |
+|---|---|---|---|---|---|
+| Prague | 5.59 / 6.28 | 3.10 / 3.18 | 383 | 2265355 | 172 / 203 |
+| Pardubice | 5.68 / 6.49 | 3.35 / 3.93 | 451 | 2735391 | 187 / 218 |
+| Pardubice rain | 5.86 / 9.67 | 3.48 / 4.82 | 536 | 3137208 | 196 / 227 |
+
+All three stationary captures averaged 60.0 FPS with 59.5 FPS slowest 1%. A separate dry High pass measured 0.72 ms combined for two shadows and 1.47 ms for GTAO. Wet High measured 1.09 ms for shadows and 2.62 ms for SSR tracing before blur. High created 89 shader modules and 55 render pipelines in the preset run. Browser API calls took 1.9 and 0.9 ms total, respectively. Deferred driver compilation time is unknown. Ultra and Cinematic were visually exercised at 2880 and 3840 internal width.
+
+Short three-second production drives in checks/drive.txt averaged 60.47 and 60.02 FPS, slowest 1% 49.88 and 47.06 FPS for Prague and Pardubice. A separate Pardubice rain drive averaged 59.98 FPS with a 47.51 FPS slowest 1%. It included a subsequent handbrake and return-trip check. Earlier pass profiles and WebGL captures predate the final spray-opacity adjustment. Recovery, cockpit, inspection, and Prague to Pardubice and back worked. These trials exclude neighborhood shifts. Next priority is to move facade and ground preparation off the synchronous path and remeasure long drives. CPU-only 108 m rebuilds in checks/stream.json had medians 88.5 and 75.5 ms, maxima 151 and 110 ms excluding the initial load.
+
+Remaining realism gaps include repeated displays, distant walls and tree cards, approximate headlights, simple cabin surfaces and a small set of moving lights. Wetness approximates depressions using surface textures and road profiles. No hydrology or full overhead rain collision is implemented. Depth testing, terrain clipping and cabin exclusion cannot handle every shelter. The sky still switches at weather selection. Screen reflections can break at occlusions, with probes supplying underlying reflections. The generated rural roads and discrete orbital transition remain as before.
+
+---
+
 # Waterfront graphics reconstruction
 
 Start on `codex/orbit-drive-overnight` at the bundle tip. The baseline for this pass is `e0ee9bb`. The last section below preserves the earlier development notes. The graphics branch is local. No new external publishing was attempted after the earlier push rejection.

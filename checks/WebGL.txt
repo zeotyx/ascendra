@@ -1,0 +1,10 @@
+WebGL2
+[
+  'WebGL2',  undefined,
+  undefined, 1920,
+  '1',       true,
+  false
+]
+river WebGL2 Prague 376 2265348 60.000095573515736
+rain WebGL2 Pardubice 529 3137199 60.02157656578916
+body.json a14a59fb09c6f6422b27c4194072e826df81703e6096f9e6f8322e51d9549560

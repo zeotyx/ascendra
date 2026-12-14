@@ -329,6 +329,19 @@ try {
       const current = await page.evaluate(() => window.telemetry);
       assert.equal(current.loc.kind, k);
       console.log("position", current.x, current.z, current.h);
+      if (process.env.STORM && k === 4) {
+        await key("Escape");
+        await page.evaluate(() => {
+          document.querySelector("#weather").value = "Rain";
+          document.querySelector("#hour").value = 23;
+          document
+            .querySelector("#hour")
+            .dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        await key("Escape");
+        await key("l");
+        await frame(180);
+      }
       await shot("mapped-" + label);
       if (k === 0 && process.env.RETURNED) break;
       await page.keyboard.down("w");
@@ -362,6 +375,15 @@ try {
       assert(run.distance > 10);
       console.log(label, run, await cdp.send("Runtime.getHeapUsage"));
       await shot("moving-" + label);
+      if (process.env.STORM && k === 4) {
+        await page.keyboard.down("Space");
+        await frame(10);
+        await shot("wet-brake");
+        await frame(80);
+        await page.keyboard.up("Space");
+        assert((await page.evaluate(() => telemetry.speed)) < run.peak);
+        assert.equal(renderErrors.length, 0);
+      }
       await key("r");
       await frame(10);
       if (k === 0) {

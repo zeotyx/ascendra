@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 let browser = await chromium.launch({
   args: [
-    ...(process.env.NATIVE
+    ...(process.env.NATIVE || process.argv[2] === "fallback"
       ? [
           "--enable-unsafe-webgpu",
           "--disable-vulkan-surface",
@@ -33,6 +33,28 @@ const tag = process.argv[2],
 mkdirSync(dir, { recursive: true });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
+if (tag === "profile" || tag === "wet-cost")
+  await page.addInitScript(() => {
+    window.stages = {};
+    window.pipelines = {};
+    for (const name of [
+      "createShaderModule",
+      "createRenderPipeline",
+      "createRenderPipelineAsync",
+    ]) {
+      const original = GPUDevice.prototype[name];
+      const sample = (window.pipelines[name] = []);
+      GPUDevice.prototype[name] = function (...args) {
+        const start = performance.now();
+        const result = original.apply(this, args);
+        if (result.then)
+          result.then(() => sample.push(performance.now() - start));
+        else sample.push(performance.now() - start);
+        return result;
+      };
+    }
+  });
+
 page.on("pageerror", (err) => errors.push(err.message));
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
@@ -57,6 +79,26 @@ await build({
       enforce: "pre",
       transform(code, id) {
         if (!id.endsWith("/main.ts")) return;
+        if (tag === "profile" || tag === "wet-cost")
+          code = code.replace(
+            "let backend =",
+            `
+          const b=renderer.backend, labels=new Map(),orig=b.beginRender;
+          b.beginRender=function(ctx){
+            const r=orig.call(this,ctx);
+            labels.set(b.getTimestampUID(ctx),[ctx.width,ctx.height,ctx.renderTarget?.texture?.name||"screen"].join("/"));
+            return r
+          }
+          window.track=()=>{
+            for(const [id,value] of b.timestampQueryPool.render.timestamps){
+              if(!labels.has(id))continue;
+              const name=labels.get(id);
+              (window.stages[name]??=[]).push(value);
+              labels.delete(id)
+            }
+          }
+          let backend =`,
+          );
         return (
           'import {saturation} from "./climate";\n' +
           code
@@ -65,7 +107,7 @@ await build({
             .replace("slope,\n      );", "0,\n      );")
             .replace(
               "firstSubmission ||=",
-              "window.cpu=performance.now()-frameStart;if(renderer.backend.trackTimestamp)renderer.resolveTimestampsAsync().then(t=>window.gpu=t);firstSubmission ||=",
+              "window.cpu=performance.now()-frameStart;if(renderer.backend.trackTimestamp)renderer.resolveTimestampsAsync().then(t=>{window.gpu=t;window.track?.()});firstSubmission ||=",
             )
             .replace(
               "  function frame(now) {",
@@ -91,6 +133,32 @@ try {
   await page.goto("http://127.0.0.1:4178/" + (process.env.NATIVE ? "" : "?gl"));
   await page.waitForFunction(() => window.telemetry, null, { timeout: 60000 });
   console.log(await page.evaluate(() => deviceInfo()));
+  if (tag === "profile" || tag === "wet-cost") {
+    if (tag === "wet-cost") await page.evaluate(() => poseTest(4, 23, 1, 0));
+    for (const preset of tag === "wet-cost"
+      ? ["detail"]
+      : ["detail", "maximum", "cinematic"]) {
+      if (preset !== "detail")
+        await page.evaluate(
+          (id) => document.getElementById(id).click(),
+          preset,
+        );
+      const data = await page.evaluate(async () => {
+        for (let i = 0; i < 42; i++) await new Promise(requestAnimationFrame);
+        window.stages = {};
+        for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame);
+        return {
+          device: deviceInfo(),
+          stages: window.stages,
+          pipelines: window.pipelines,
+          info: telemetry,
+        };
+      });
+      console.log(preset, data.device, data.info.fps);
+      writeFileSync(dir + "/" + preset + ".json", JSON.stringify(data));
+      await page.screenshot({ path: dir + "/" + preset + ".jpg", quality: 90 });
+    }
+  }
   for (let [name, ...opts] of [
     ["river", 0, 17, 0, 0],
     ["rear", 0, 17, 0, 3, -0.49, 0.24, 5.08],
@@ -103,6 +171,7 @@ try {
     ["forest", -1, 17, 0, 0],
     ["lake", 1, 17, 0, 0],
   ]) {
+    if (tag === "profile" || tag === "wet-cost") break;
     if (process.env.ONLY && !process.env.ONLY.split(",").includes(name))
       continue;
     await page.evaluate((opts) => poseTest(...opts), opts);

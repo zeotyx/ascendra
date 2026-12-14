@@ -137,12 +137,12 @@ export function weather(scene, car) {
         .add(material.opacity);
   }
   const count = 3400,
-    spray = 180;
+    spray = 970;
   const geo = new T.BufferGeometry(),
     positions = new Float32Array((count + spray) * 12),
     uv = [],
     idx = [],
-    colors = [];
+    colors = new Float32Array((count + spray) * 16);
   let seed = 34171;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -151,15 +151,14 @@ export function weather(scene, car) {
     idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
     uv.push(0, 0, 1, 0, 1, 1, 0, 1);
     const brightness = 0.17 + rand() ** 3 * 0.83;
-    for (let j = 0; j < 4; j++)
-      colors.push(brightness * 0.76, brightness * 0.86, brightness);
-    return [rand() * 40, rand() * 13, rand() * 40, rand()];
+    return [rand() * 40, rand() * 13, rand() * 40, rand(), brightness];
   });
   const pos = new T.BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute("position", pos);
   geo.setIndex(idx);
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const tint = new T.BufferAttribute(colors, 4).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute("color", tint);
   const c = document.createElement("canvas");
   c.width = 16;
   c.height = 64;
@@ -208,7 +207,8 @@ export function weather(scene, car) {
       sin = Math.sin(p.h);
     let n = 0;
     for (let i = 0; i < drops.length; i++) {
-      const [a, b, c, q] = drops[i];
+      const [a, b, c, q, brightness] = drops[i];
+      let alpha = 1;
       let x, y, z, w, h, dx, dz;
       if (i < count) {
         if (q > rain) continue;
@@ -218,7 +218,7 @@ export function weather(scene, car) {
         const u = x + cx - p.x,
           v = z + cz - p.z;
         if (
-          y < (p.y || 0) + 1.38 &&
+          y < 1.38 &&
           Math.abs(u * cos + v * sin) < 1.07 &&
           Math.abs(v * cos - u * sin) < 2.39
         )
@@ -236,16 +236,24 @@ export function weather(scene, car) {
         if (speed < 0.1 || q > film) continue;
         const age = wrap(clock * 3.1 + b, 1),
           u = (i % 2 ? 1 : -1) * (0.84 + (a / 40 - 0.35) * age),
-          v = 1.6 + age * speed * 5;
+          v = 1.6 + age * speed * 3.8;
         x = p.x - cx + u * cos - v * sin;
         z = p.z - cz + u * sin + v * cos;
         y = (p.y || 0) + 0.07 + age * (1 - age) * speed * c * 0.055;
-        w = 0.044 + age * 0.12;
-        h = w * 2;
-        dx = 0;
-        dz = 0;
+        w = 0.022 + age * 0.068;
+        h = w * 0.96;
+        alpha = 0.061 * speed * (1 - age) ** 1.85;
+        dx = -sin * w * 2.7;
+        dz = cos * w * 2.7;
       }
       for (const sign of [-1, 1, 1, -1]) {
+        tint.setXYZW(
+          n / 3,
+          brightness * 0.76,
+          brightness * 0.86,
+          brightness,
+          alpha,
+        );
         const top = n % 12 >= 6;
         positions[n++] = x + sign * w * rx + (top ? dx : 0);
         positions[n++] = y + (top ? h : 0);
@@ -253,6 +261,6 @@ export function weather(scene, car) {
       }
     }
     geo.setDrawRange(0, n / 2);
-    pos.needsUpdate = true;
+    pos.needsUpdate = tint.needsUpdate = true;
   };
 }
