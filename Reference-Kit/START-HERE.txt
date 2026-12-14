@@ -1,0 +1,5 @@
+Unzip and open Reference-Board.html in your browser. Keep the folder together.
+Give the whole folder to the coding agent and submit the contents of Master-Prompt.md as one message.
+If the agent already has the archive, send the following instruction instead.
+
+Extract OrbitDrive-Kit.zip, read OrbitDrive/Master-Prompt.md in full, inspect the supplied reference images and WorldData, then execute the entire prompt. Build, run and visually test the playable game. Continue until the deliverables and checks in the prompt are complete or you reach a genuine blocker. Keep the asset source folder separate from the published build.

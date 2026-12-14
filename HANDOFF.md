@@ -1,5 +1,9 @@
 # Orbit Drive · Road GT model checkpoint
 
+## Cloud checkout
+
+The repository root contains the game source, bundled runtime assets and editable Blender files. The extracted reference kit, including its master prompt, reference images and geographic datasets, is in `Reference-Kit/`. The matching gameplay and Blender comparisons are in `Evidence/`. Install dependencies with `npm ci`, then run `npm run check`, `npm test` and `npm run build`. The `dist/` output and `node_modules/` are generated and excluded from Git. The original separately supplied master prompt and zip were unavailable when this checkout was prepared. The extracted kit's `Reference-Kit/Master-Prompt.md` is included.
+
 Launch Play-Orbit-Drive beside dist. Source and Git history are in outputs/OrbitDrive. The previous visual baseline is 6e88820 and the first body revision is 7ddc433. Matched game frames are in ../Models.jpg and studio views in ../Studio-comparison.jpg. The earlier geographic and physics notes below are historical.
 
 ## Active model pipeline
