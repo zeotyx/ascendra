@@ -213,7 +213,7 @@ function roadPath(line) {
   return path;
 }
 const moving = new WeakMap();
-export function traffic(net, group, cx, cz) {
+export function traffic(net, group, cx, cz, rail = null) {
   const cars = [],
     routes = new Map();
   for (let [w, one, line] of net.data.r) {
@@ -305,6 +305,7 @@ export function traffic(net, group, cx, cz) {
   const nextIndex = new Int32Array(cars.length);
   const cell = (x, z) => Math.floor(x / 20) * 1024 + Math.floor(z / 20);
   return function tick(dt, driver) {
+    const train = rail?.(dt, driver);
     buckets.clear();
     cars.forEach((car, i) => {
       if (car.x === undefined) return;
@@ -325,6 +326,13 @@ export function traffic(net, group, cx, cz) {
       if (car.speed && car.done) {
         let free =
           gap > 0 && Math.abs(dx * f.z - dz * f.x) < 2.1 ? gap : Infinity;
+        if (train) {
+          const u = train.x - x,
+            v = train.z - z;
+          const along = u * f.x + v * f.z;
+          if (along > 0 && Math.abs(u * f.z - v * f.x) < 2.34)
+            free = Math.min(free, along - 5);
+        }
         // Check a short following corridor, including parked vehicles.
         const key = cell(x, z);
         for (let a = -1; a <= 1; a++)

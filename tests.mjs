@@ -334,3 +334,29 @@ test("Czech labels match spawn headings and search stays within the extract", as
       }
   }
 });
+
+test("Prague tram holds for the driver, tracks the grade and survives recentering", async () => {
+  const { tram } = await import("./tram.ts");
+  const { Group } = await import("three/webgpu");
+  const net = {
+    data: JSON.parse(fs.readFileSync("public/maps/0.json")),
+    height: (x, z) => z * 0.025,
+  };
+  const group = new Group(),
+    move = tram(net, group, 0, 0);
+  const far = { x: 150, z: 0 };
+  const start = move(0, far);
+  for (let i = 0; i < 30; i++) move(1 / 30, { x: start.x - 1, z: start.z + 6 });
+  assert.equal(move(0, far).distanceTo(start), 0);
+  for (let i = 0; i < 30; i++) move(1 / 30, far);
+  const end = move(0, far);
+  assert.ok(Math.abs(start.distanceTo(end) - 8) < 0.001);
+  const next = new Group();
+  const after = tram(net, next, 0, -108);
+  assert.equal(after(0, far).distanceTo(end), 0);
+  assert.equal(next.children[0].position.z, end.z + 108);
+  assert.equal(next.children[0].position.y, net.height(end.x, end.z));
+  const points = Array.from({ length: 1400 }, () => after(0.1, far).z);
+  assert.ok(Math.max(...points) > 215 && Math.min(...points) < -180);
+  assert.equal(tram({ data: { lon: 15.779 } }, next, 0, 0), undefined);
+});

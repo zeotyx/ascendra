@@ -13,3 +13,4 @@
 - Reorganized graphics and driving controls. Redraw once when a paused setting clears the framebuffer. Retry WebGL 2 once on WebGPU initialization failure or loss. Added timing mode and stepped travel tests.
 - Indexed 670 Czech street destinations and added a lane preview, nearby street labels, compass headings and stale search cancellation. Extended the mapped pin range to 1.66 km per axis within the existing extracts.
 - Reused streetlight locations to shade graded pavement and wet roads with cached pools of light at night.
+- Added a red and cream double-ended local tram on two joined sections of the existing Prague rails. Its motion accounts for grade, the driver ahead and changes of local origin. The service is fictional.

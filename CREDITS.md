@@ -62,3 +62,5 @@ The overnight coachwork and generated assembly are original project geometry der
 The bark and leaf textures, canvas shop awnings, lighting and traffic details in this branch are procedural. No additional external data or asset downloads were used.
 
 Street label data © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles, ODbL 1.0. The optional generator street_names.py clips the transportation_name line layer to the existing extracts, converts to local metres, rounds to decimetres and removes identical segments. See [the database notice](public/maps/NOTICE.txt) and [OSM attribution](https://www.openstreetmap.org/copyright). No label artwork or map screenshots are used.
+
+The tram mesh, landmark board and night light masks are generated in this project. The rails use the same ODbL geometry credited above. No outside vehicle meshes, textures, fonts or recordings were added for these features.

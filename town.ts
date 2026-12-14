@@ -1,3 +1,4 @@
+import { tram } from "./tram";
 import { bays } from "./bays";
 import { tower, theatre } from "./landmarks";
 import { traffic } from "./traffic";
@@ -985,5 +986,8 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
   }
   stone.finish();
   steel.finish();
-  return { mini: net.mini, tick: traffic(net, group, cx, cz) };
+  return {
+    mini: net.mini,
+    tick: traffic(net, group, cx, cz, tram(net, group, cx, cz)),
+  };
 }
