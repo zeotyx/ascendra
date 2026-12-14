@@ -1,18 +1,18 @@
 # Orbit Drive development queue
 
-## Ordered next work
-1. Compare new panels with matched gameplay captures. Inspect corner joints and wheel clearance.
-2. Break up repeated shops, flat gallery ribbons and tree silhouettes in Prague and Pardubice.
-3. Reduce synchronous raster and geometry work during the 105 m shifts. Keep Ultra and provide four presets.
-4. Improve tire force limits and test repeated braking and high speed control.
-5. Connect planetary and local terrain, expand mapped coverage and improve traffic continuity. Profile actual RTX WebGPU routes.
+Use HANDOFF.md for commands and Evidence/Overnight for the comparison set. The current playable milestone is cd6bee8. Keep history and existing quality controls.
 
-## Checked in
-- Revised coachwork, rear lens covers, plate recess, rolled exhaust tips, seat detailing and regenerated Blender/GLB assembly.
-- Reviewed the car at rest and with doors open. Added city shop and vegetation pass. More distant architecture still repeats and trees still rely on alpha cutouts.
-- Completed terrain reuse, typed geometry, lighting and quality presets. Remaining shift costs need incremental facade and road batching.
-- Driveline, combined grip and sweep regression tests pass. Further work includes per-wheel slip, limited-slip differential and contact impulses.
-- Added preflight and retry for mapped roads. Remaining navigation work includes visualizing mapped bounds and a continuous descent.
-- Traffic still needs signal logic and player contact response. Route continuation depends on matching OSM endpoints.
-- Completed the quarter-window correction and verified the regenerated GLB hierarchy, pivots, bounds and triangle counts.
-- Tested the preset switches and fixed a blank paused framebuffer. Verified fallback after WebGPU software adapter loss.
+## Next work in order
+
+1. **Car silhouette and optics.** Compare drive-side and drive-front at matching perspective with the original photographs in Reference-Kit. Concentrate on the rather square bumper corners, thick pillars, flat intake and front lens highlights. Blend the skin boundaries in coachwork.py, then inspect the runtime panel gaps, full steering travel and open hinge clearance. Run the independent Blender round trip.
+2. **City detail and stalls.** Instrument bays.ts and town.ts separately during the 108 m benchmark. Retain facade and curb geometry by spatial region across shifts. Make distant walls agree with near shops and vary window framing, rooflines and building entrances. Check transitions by driving the same path both ways. Ultra must remain selectable.
+3. **Geography.** Make the two extract borders visible in navigation, test edge starts and intersections, and extend real coverage from adjacent licensed tiles with seam tests. Model bridges separately from the height grid. Street names come from nearby segments and can be ambiguous. Generated streets outside the centres and the planetary descent still need geographic continuity.
+4. **Traffic and handling.** Link tram routes by track topology and add real stops. The local shuttle reverses on one bounded stretch. Test conflicting road and rail movements before adding signal logic, traffic collisions or pedestrians. Check dry and wet cornering, tire slip, high-speed braking and controller input on hardware.
+5. **Atmosphere and hardware.** Improve flat river surfaces and distant trees. Check illumination tile edges at sunset and rainy nighttime reflections. Run production WebGPU and WebGL drives on physical hardware with adapter, build, viewport, weather, settings, p95 and worst frame times. Log memory over 20 destination changes. Investigate Vite's large initial JS chunk.
+
+## Completed this branch
+
+- Regenerated bodywork, optics, quarter glass, arch returns and editable exports. Verified static mesh transforms, bounds, pivots and counts. Exercise moving parts in the game.
+- Updated storefronts, Mánes glazing, tree branches, pavement wear, moisture and twilight. Added night lighting from the same fixtures that appear over the road.
+- Added tiled ground reuse, compact geometry, retained traffic state, a Prague tram, vehicle following and a fixed-step drivetrain with combined grip and swept checks.
+- Added four presets, paused redraw, WebGL recovery, trip preflight, searchable street labels and an arrival preview. Recorded gameplay captures and timings separately.

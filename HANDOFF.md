@@ -1,4 +1,71 @@
-# Overnight branch from 271f14a
+# Orbit Drive overnight continuation
+
+Local branch `codex/orbit-drive-overnight` started at `271f14a` on main. Gameplay checkpoint `cd6bee8` includes the Prague tram. The subsequent documentation commit contains final measurements and captures. Use `git rev-parse HEAD` for the tip. No remote branch or PR was created. GitHub credentials failed and automatic approval review rejected the push because repository authorization and ownership could not be verified. Preserve the local history.
+
+## Resume here
+
+Read DEVELOPMENT_BACKLOG.md, CHANGELOG.md and Reference-Kit/Master-Prompt.md. Start with the side and front photographs against Evidence/Overnight/Comparison.jpg (baseline left, updated right). Retain the old Blender masters and the gameplay checks. The browser uses the generated runtime assets. Keep new assembly exports under unused names.
+
+Restore from the complete bundle if needed. Run the first two commands only for a fresh checkout. Node 24.22.3 was used here.
+
+```sh
+git clone -b codex/orbit-drive-overnight OrbitDrive.bundle OrbitDrive
+cd OrbitDrive
+git status -sb
+npm ci --cache /tmp/npm --no-audit --no-fund
+npm run check
+npm test
+npm run build
+npm exec -- vite preview --host 127.0.0.1 --port 4178 --strictPort
+```
+
+Open http://127.0.0.1:4178/ or append ?gl to force WebGL 2. On Linux x86-64 the prebuilt archive can also be extracted and run with ./Play-Orbit-Drive beside dist. For checks from another terminal at the repo root, use the system Chromium path if available.
+
+```sh
+mkdir -p ../shots
+export CHROMIUM=/usr/bin/chromium
+TAG=drive node review.mjs
+TAG=streets SEARCH=1 node review.mjs
+TAG=trips TOURS=1 node review.mjs
+node profile.mjs
+```
+
+The review script serves local production files through Playwright routing. It steps animation timestamps and cannot measure fps. The final round trip exercised cockpit, inspection, doors, globe and both Czech destinations. The separate search run tested clearing an unknown query, accent-free lookup, saving, arrival, turning, braking, recovery and rainy night lights. The earlier tour covered the other featured trips, invalid water and presets. Check Evidence/Overnight/drive-*.jpg for final camera views, lamps-*.jpg for the street arrival and lighting pass, and trips-*.jpg for earlier travel checks.
+
+## Results and limitations
+
+23 Node tests passed, TypeScript and production build passed. Vite warns about the 953.92 kB JS chunk (276.70 kB gzip). Blender 4.3.2 verified 82 objects and 178558 triangles after GLB round trip. The sampled wheel envelope reached 0.349 m inside a 0.375 m arch radius.
+
+Linux AMD EPYC 9V74, four CPU quota, Chromium 156.0.8078.79, no physical GPU. Raw JSON in Evidence/Overnight. The CPU profile includes synchronous disposal and construction along 12 shifts per city, 108 m at a time out and back, dry daytime, reflections setting on, Ultra off. Initial generation is excluded from shift statistics. It omits rendering and gameplay.
+
+| City | 30cc6a3 median / max ms | 891a95f median / max ms | cd6bee8 median / max ms |
+| --- | --- | --- | --- |
+| Prague | 541.5 / 1132 | 222.5 / 437 | 258.5 / 520 |
+| Pardubice | 375 / 700 | 139 / 337 | 181 / 507 |
+
+Single runs with host variance. The latest run followed an environment restart. Stalls remain visible risks. Earlier in this branch, stationary Prague High on WebGL 2 via SwiftShader at 880 × 500 averaged 0.44 fps over 10 real frame intervals after warmup. Software WebGPU lost the device and the automatic WebGL reload recovered. No hardware WebGPU, long driving benchmark, 20-trip soak or controller validation here. Older NVIDIA results below belong to older revisions.
+
+## Navigation and world
+
+Type at least three letters, for example smetanovo nam. The 472 Prague and 198 Pardubice street results use the longest local name segment for a pin. The north-up inset previews the projected starting lane. Labels are approximate near parallel roads. The 1.66 km pin range per axis uses the original 1.68 km extracts. No new road kilometres or full planet streaming. street_names.py is an optional rebuild using Python, mapbox-vector-tile 2.3.0, Shapely and curl with the dated OpenFreeMap source. Use the checked-in JSON for offline play.
+
+tram.ts uses two connected segments from the existing Prague snapshot and a fictional double-ended Mánes service. The route and board are artistic approximations. It brakes for a driver ahead. Cross traffic, player impacts, junction priority and real service scheduling remain incomplete. Night light pools are baked per terrain patch and do not cast shadows from passing traffic.
+
+## Mapped terrain and profiling
+Run `CHROMIUM=/usr/bin/chromium node profile.mjs` to time disposal and synchronous world generation. It uses two fixed paths of 12 shifts by 108 metres after initial generation. No drawing or vehicle simulation. The 16 ground patches are keyed by city, quality, moisture, night and 300 m coordinate. Tile geometry samples the same 4 m lattice with matching border normals. The camera may see the outer ground boundary sooner in one direction. Facades are still synchronous. Profile those and the traffic mesh before claiming smooth shifts.
+
+
+For matched WebGL captures with stepped animation timestamps, run `CHROMIUM=/usr/bin/chromium node review.mjs` after building. Outputs go to ../shots. Do not use this script for timing.
+
+Navigation now checks the mapped lane before enabling Drive here. Keep the async request counter checks on selection, cancellation and arrival. Retry tests use Node fetch mocks, the two-city browser round trip uses production files.
+
+Traffic transforms are released with their world. Five mesh templates are retained for reuse. Keep the queue and origin shift test when revising traffic.ts.
+
+Use Blender 4.3.2 or compatible. The exporter reopens the just-saved file in the background process because exporting the fresh scene in memory produced identity translations. Verify the GLB with verify_assembly.py in an independent background session.
+
+WebGPU loss triggers a single reload with ?gl=1. Use CHROMIUM=/usr/bin/chromium TIMING=10 node play.mjs with a production preview for an unstepped sample. AUTO=1 enables Chromium unsafe WebGPU for testing. EXPECT_FALLBACK=1 is only for a host known to lose its WebGPU device.
+
+## Vehicle pipeline
 
 The fixed-step model in drive.mjs uses an inferred 1650 kg mass, 0.34 m tire radius, 426 kW power cap, six forward ratios and 3.36 final drive. Values are tuning assumptions. No validated manufacturer simulation is implied. On level ground, 120 Hz full throttle reaches 100 km/h in 3.45 s and full braking stops from 100 km/h in 34.18 m dry or 44.13 m wet. Tests cover a thin obstacle, rest on a grade with the handbrake, six ratios and combined steering and braking.
 
@@ -14,10 +81,11 @@ node motion.mjs
 
 Choose unused output names. Staging now lives in .assembly/. The geometry is inferred from photographs and has open skin boundaries. Motion sampling checks hinge and tire travel, not full mesh intersections. The game uses public/body.json with car.ts. Blender retains the static assembly without the live canvas graphics.
 
-# Orbit Drive · Road GT model checkpoint
-## Mapped terrain and profiling
-Run `CHROMIUM=/usr/bin/chromium node profile.mjs` to time disposal and synchronous world generation. It uses two fixed paths of 12 shifts by 108 metres after initial generation. No drawing or vehicle simulation. The 16 ground patches are keyed by city, quality, moisture and 300 m coordinate. Tile geometry samples the same 4 m lattice with matching border normals. The camera may see the outer ground boundary sooner in one direction. Facades are still synchronous. Profile those and the traffic mesh before claiming smooth shifts.
+---
 
+# Archived notes through 271f14a
+
+# Orbit Drive · Road GT model checkpoint
 
 ## Cloud checkout
 
@@ -86,14 +154,3 @@ TRAVEL=1 node play.mjs
 ## Driving measurement
 
 High detail Prague, WebGPU on the NVIDIA adapter, 1920 × 1080. One straight 3 km run per revision using animation-frame intervals. Before pooling, 49.4 fps average, 18.8 ms p95, 2959.4 ms maximum and 29 frames above 50 ms. After pooling, 3003.94 m in 39.27 seconds, 2328 intervals, 59.29 fps average, 18.7 ms p95, 106.5 ms maximum and 11 frames above 50 ms. These are individual runs, not guarantees. Results exclude startup.
-
-
-For matched WebGL captures with stepped animation timestamps, run `CHROMIUM=/usr/bin/chromium node review.mjs` after building. Outputs go to ../shots. Do not use this script for timing.
-
-Navigation now checks the mapped lane before enabling Drive here. Keep the async request counter checks on selection, cancellation and arrival. Retry tests use Node fetch mocks, the two-city browser round trip uses production files.
-
-Traffic transforms are released with their world. Five mesh templates are retained for reuse. Keep the queue and origin shift test when revising traffic.ts.
-
-Use Blender 4.3.2 or compatible. The exporter reopens the just-saved file in the background process because exporting the fresh scene in memory produced identity translations. Verify the GLB with verify_assembly.py in an independent background session.
-
-WebGPU loss triggers a single reload with ?gl=1. Use CHROMIUM=/usr/bin/chromium TIMING=10 node play.mjs with a production preview for an unstepped sample. AUTO=1 enables Chromium unsafe WebGPU for testing. EXPECT_FALLBACK=1 is only for a host known to lose its WebGPU device.

@@ -29,3 +29,9 @@ Press M and choose Prague or Pardubice, then Drive here. Both featured city cent
 The overnight branch adds Overnight.blend and Overnight.glb. See HANDOFF.md for regeneration and DEVELOPMENT_BACKLOG.md for status.
 
 Graphics presets in Esc include Low (50%, 30 fps), Balanced (75%, 30 fps), High (100%, reflections), Ultra (150%, reflections and dense city meshes). You can adjust them individually.
+
+## Overnight build
+
+The new red and cream tram follows the mapped Prague embankment tracks. Its shuttle service is fictional. For a test drive press M, search for `smetanovo nam`, check the arrow in the preview and select Drive here. Try Rain at 22:00 in the pause menu and toggle the headlights with L.
+
+See [the gameplay comparison](Evidence/Overnight/Comparison.jpg), [performance and continuation notes](HANDOFF.md) and [credits](CREDITS.md). The earlier machine-specific results in archived notes describe previous versions.
