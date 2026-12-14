@@ -21,7 +21,9 @@ let browser = await chromium.launch({
             "--enable-features=Vulkan",
             "--use-angle=vulkan",
           ]
-        : []),
+        : process.env.AUTO
+          ? ["--enable-unsafe-webgpu"]
+          : []),
     "--no-sandbox",
     "--enable-unsafe-swiftshader",
     "--disable-dev-shm-usage",
@@ -77,8 +79,13 @@ try {
         : r.continue()
       : r.abort(),
   );
-  page.on("pageerror", (e) => console.log(e.message));
+  const renderErrors = [];
+  page.on("pageerror", (e) => {
+    renderErrors.push(e.message);
+    console.log(e.message);
+  });
   page.on("console", (m) => {
+    if (m.type() === "error") renderErrors.push(m.text());
     if (m.type() != "warning") console.log(m.text().slice(0, 350));
   });
   if (process.env.STRESS)
@@ -87,7 +94,7 @@ try {
     );
   await page.goto(
     "http://127.0.0.1:4178/" +
-      (process.env.GPU || process.env.NATIVE ? "" : "?gl"),
+      (process.env.GPU || process.env.NATIVE || process.env.AUTO ? "" : "?gl"),
   );
   if (process.env.NATIVE)
     console.log(
@@ -119,7 +126,77 @@ try {
       ]),
     );
   };
-  await page.waitForFunction(() => window.telemetry, null, { timeout: 45000 });
+  if (process.env.EXPECT_FALLBACK) {
+    await page.waitForURL("**/?gl=1", { timeout: 90000 });
+    console.log(
+      "Reloaded after WebGPU loss",
+      renderErrors.length,
+      "prior errors",
+    );
+    renderErrors.length = 0;
+  }
+  await page.waitForFunction(() => window.telemetry, null, {
+    timeout: process.env.TIMING ? 120000 : 45000,
+  });
+  if (process.env.TIMING) {
+    // Real animation timestamps in the default Prague chase camera.
+    const n = Number(process.env.TIMING);
+    assert.ok(Number.isInteger(n) && n >= 5);
+    const sample = await page.evaluate(async (count) => {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      const adapter =
+        window.telemetry.backend === "WebGPU"
+          ? await navigator.gpu?.requestAdapter()
+          : null;
+      const next = () => new Promise(requestAnimationFrame);
+      for (let i = 0; i < 3; i++) await next();
+      let previous = await next(),
+        intervals = [];
+      for (let i = 0; i < count; i++) {
+        const now = await next();
+        intervals.push(now - previous);
+        previous = now;
+      }
+      const { backend, loc, speed } = window.telemetry;
+      const avg = intervals.reduce((a, b) => a + b) / count;
+      return {
+        backend,
+        city: loc.name,
+        speed,
+        width: innerWidth,
+        height: innerHeight,
+        renderer:
+          backend === "WebGPU"
+            ? [
+                adapter?.info.vendor,
+                adapter?.info.architecture,
+                adapter?.info.isFallbackAdapter,
+              ]
+            : info
+              ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+              : "unreported",
+        intervals,
+        avg,
+        fps: 1000 / avg,
+        heap: performance.memory?.usedJSHeapSize,
+      };
+    }, n);
+
+    await page.screenshot({
+      path: "../shots/" + sample.backend + "-timing.jpg",
+      quality: 94,
+      timeout: 90000,
+    });
+    assert.equal(renderErrors.length, 0, renderErrors[0]);
+    assert.ok(await page.isHidden("#msg"), "Renderer reported an error");
+    if (sample.backend === "WebGPU")
+      assert.ok(sample.renderer[0], "Missing adapter");
+    console.log(JSON.stringify(sample));
+    await browser.close();
+    process.exit(0);
+  }
   let key = (k) => page.keyboard.press(k);
   if (process.env.STRESS) {
     let read = () => page.evaluate(() => window.telemetry);

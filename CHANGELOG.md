@@ -10,3 +10,4 @@
 - Reused five traffic batches and cached paths. Retained moving vehicle state and paint across neighborhood shifts. Added grade alignment, following gaps and distance checks before recycling.
 - Restored the quarter windows above the flanks, folded the deck louvres and closed vertical wheel well returns. Regenerated the editable model and fixed missing transforms in Blender 4.3 GLB export.
 - Added layered near-field branch tips and procedural bark. Extended stepped browser tests for featured destinations, ocean rejection and presets.
+- Reorganized graphics and driving controls. Redraw once when a paused setting clears the framebuffer. Retry WebGL 2 once on WebGPU initialization failure or loss. Added timing mode and stepped travel tests.

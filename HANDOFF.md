@@ -95,3 +95,5 @@ Navigation now checks the mapped lane before enabling Drive here. Keep the async
 Traffic transforms are released with their world. Five mesh templates are retained for reuse. Keep the queue and origin shift test when revising traffic.ts.
 
 Use Blender 4.3.2 or compatible. The exporter reopens the just-saved file in the background process because exporting the fresh scene in memory produced identity translations. Verify the GLB with verify_assembly.py in an independent background session.
+
+WebGPU loss triggers a single reload with ?gl=1. Use CHROMIUM=/usr/bin/chromium TIMING=10 node play.mjs with a production preview for an unstepped sample. AUTO=1 enables Chromium unsafe WebGPU for testing. EXPECT_FALLBACK=1 is only for a host known to lose its WebGPU device.

@@ -15,3 +15,4 @@
 - Added preflight and retry for mapped roads. Remaining navigation work includes visualizing mapped bounds and a continuous descent.
 - Traffic still needs signal logic and player contact response. Route continuation depends on matching OSM endpoints.
 - Completed the quarter-window correction and verified the regenerated GLB hierarchy, pivots, bounds and triangle counts.
+- Tested the preset switches and fixed a blank paused framebuffer. Verified fallback after WebGPU software adapter loss.

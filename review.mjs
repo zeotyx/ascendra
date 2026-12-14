@@ -56,32 +56,48 @@ try {
     const t = await read();
     console.log(name, t.loc.name, t.mode, t.speed);
   };
-  await shot("road");
-  await key("c");
-  await shot("cockpit");
-  await key("c");
-  await key("c");
-  await page.evaluate(() =>
-    document
-      .querySelector("body > canvas")
-      .dispatchEvent(new WheelEvent("wheel", { deltaY: -195 })),
-  );
-  await shot("front");
-  await page.mouse.move(600, 485);
-  await page.mouse.down();
-  await page.mouse.move(322, 453);
-  await shot("side");
-  await page.mouse.move(210, 480);
-  await page.mouse.up();
-  await shot("rear");
-  await key("e");
-  for (let i = 0; i < 5; i++) await advance();
-  await shot("open");
-  await key("e");
-  await key("c");
-  await key("m");
-  await shot("globe");
-  for (const k of [4, 0]) {
+  if (!process.env.TOURS) {
+    await shot("road");
+    await key("c");
+    await shot("cockpit");
+    await key("c");
+    await key("c");
+    await page.evaluate(() =>
+      document
+        .querySelector("body > canvas")
+        .dispatchEvent(new WheelEvent("wheel", { deltaY: -195 })),
+    );
+    await shot("front");
+    await page.mouse.move(600, 485);
+    await page.mouse.down();
+    await page.mouse.move(322, 453);
+    await shot("side");
+    await page.mouse.move(210, 480);
+    await page.mouse.up();
+    await shot("rear");
+    await key("e");
+    for (let i = 0; i < 5; i++) await advance();
+    await shot("open");
+    await key("e");
+    await key("c");
+    await key("m");
+    await shot("globe");
+  } else {
+    await key("m");
+    await page.fill("#query", "0, 0");
+    await page.waitForFunction(
+      () => document.querySelector("#go").textContent.includes("Water"),
+      null,
+      { polling: 100 },
+    );
+    assert.ok(await page.isDisabled("#go"));
+    await shot("ocean");
+    // A second selection must supersede the first even during map loading.
+    await page.evaluate(() =>
+      document.querySelectorAll("#trips button")[4].click(),
+    );
+  }
+  for (const k of process.env.TOURS ? [1, 2, 3, 0] : [4, 0]) {
     await page.evaluate((k) => {
       document.querySelectorAll("#trips button")[k].click();
     }, k);
@@ -96,7 +112,7 @@ try {
       await advance(1600);
     }
     assert.equal((await read()).loc.kind, k);
-    await shot(k ? "pardubice" : "return");
+    await shot(["return", "bled", "tokyo", "valley", "pardubice"][k]);
     await page.keyboard.down("w");
     await advance();
     await advance();
@@ -106,6 +122,27 @@ try {
     await advance();
     assert.equal((await read()).speed, 0);
     if (k) await key("m");
+  }
+  if (process.env.TOURS) {
+    await key("Escape");
+    for (const [id, res, reflect, ultra] of [
+      ["low", "0.5", false, false],
+      ["balanced", "0.75", false, false],
+      ["maximum", "1.5", true, true],
+      ["detail", "1", true, false],
+    ]) {
+      const prefs = await page.evaluate((id) => {
+        document.getElementById(id).click();
+        return JSON.parse(localStorage.viewPrefs);
+      }, id);
+      assert.deepEqual(
+        [prefs.res, prefs.reflect, prefs.ultra],
+        [res, reflect, ultra],
+      );
+    }
+    await shot("presets");
+    await key("Escape");
+    await shot("resumed");
   }
   assert.deepEqual(errors, []);
 } finally {

@@ -21,7 +21,27 @@ import { geo, step, driveline } from "./drive.mjs";
 const $ = (id): any => document.getElementById(id),
   V = T.Vector3,
   D = Math.PI / 180;
+const forcedGL = new URLSearchParams(location.search).has("gl");
+let interrupted = false;
+function retryWebGL(reason) {
+  if (interrupted) return;
+  if (forcedGL) return error(reason);
+  interrupted = true;
+  console.warn("WebGPU unavailable, restarting in WebGL 2", reason);
+  const retry = new URL(location.href);
+  retry.searchParams.set("gl", "1");
+  location.replace(retry.href);
+}
 function error(e) {
+  if (
+    !forcedGL &&
+    /instance dropped|GPUDevice was lost/i.test(String(e?.message ?? e))
+  ) {
+    retryWebGL(e);
+    return;
+  }
+  if (interrupted) return;
+  interrupted = true;
   console.error(e);
   $("msg").hidden = false;
   $("msg").innerHTML =
@@ -32,12 +52,17 @@ window.onerror = error;
 async function start() {
   let renderer = new T.WebGPURenderer({
     antialias: true,
-    forceWebGL: location.search.includes("gl"),
+    forceWebGL: forcedGL,
   });
-  await renderer.init();
+  try {
+    await renderer.init();
+  } catch (reason) {
+    retryWebGL(reason);
+    return;
+  }
   let backend = (renderer.backend as any).isWebGPUBackend ? "WebGPU" : "WebGL2";
   console.log(backend);
-  renderer.onDeviceLost = error;
+  renderer.onDeviceLost = backend === "WebGPU" ? retryWebGL : error;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -610,13 +635,36 @@ async function start() {
   $("map").onclick = () => toggle(true);
   $("info").onclick = () => ($("details").hidden = !$("details").hidden);
   $("reflect").onchange = $("hour").onchange = $("weather").onchange = rebuild;
+  let previewDirty = false;
+  function showSettings() {
+    $("timeLabel").value = $("hour").value.padStart(2, "0") + ":00";
+    $("fovLabel").value = $("fov").value + "°";
+    for (const [id, scale, reflect, cap, ultra] of presets) {
+      const active =
+        +$("res").value === scale &&
+        $("reflect").checked === reflect &&
+        $("cap").checked === cap &&
+        $("ultra").checked === ultra;
+      $(id).setAttribute("aria-pressed", String(active));
+    }
+  }
+  $("menu").addEventListener("input", showSettings);
+  $("menu").addEventListener("change", () => {
+    previewDirty = true;
+  });
   function pause() {
     paused = !paused;
     $("menu").hidden = !paused;
+    $("hud").hidden = paused;
+    if (paused) {
+      showSettings();
+      $("menu").scrollTop = 0;
+    }
     keys = {};
   }
   $("help").onclick = $("resume").onclick = pause;
   function resize() {
+    previewDirty = true;
     renderer.setPixelRatio(+$("res").value);
     renderer.setSize(innerWidth, innerHeight);
     for (let c of [cam, orbit]) {
@@ -637,10 +685,18 @@ async function start() {
     rebuild();
     saveOptions();
   };
-  $("low").onclick = () => preset(0.5, false, true);
-  $("maximum").onclick = () => preset(1.5, true, false, true);
-  $("balanced").onclick = () => preset(0.75, false, true);
-  $("detail").onclick = () => preset(1, true, false);
+  const presets = [
+    ["low", 0.5, false, true, false],
+    ["balanced", 0.75, false, true, false],
+    ["detail", 1, true, false, false],
+    ["maximum", 1.5, true, false, true],
+  ] as const;
+  for (const [id, scale, reflect, cap, ultra] of presets) {
+    $(id).onclick = () => {
+      preset(scale, reflect, cap, ultra);
+      showSettings();
+    };
+  }
   onresize = resize;
   $("res").onchange = resize;
   resize();
@@ -816,6 +872,7 @@ async function start() {
   }
   let mini = $("mini").getContext("2d");
   function frame(now) {
+    if (interrupted) return;
     requestAnimationFrame(frame);
     let elapsed = prev ? Math.max(0.001, (now - prev) / 1000) : 0.016;
     if ($("cap").checked && elapsed < 0.032) return;
@@ -829,8 +886,12 @@ async function start() {
       rainGain.gain.value = volume * (wet ? 0.047 : 0);
       amp.gain.value = volume * (keys.KeyW ? 0.039 : 0.018);
     }
-    if (paused) return;
-    if (!map && descent > 0) {
+    // A canvas resize clears its backing store. Refresh the paused view once
+    // on settings changes without advancing the simulation or orbital descent.
+    if (paused && !previewDirty) return;
+    previewDirty = false;
+    if (paused) dt = 0;
+    if (!paused && !map && descent > 0) {
       descent = Math.max(0, descent - elapsed * 0.69);
     }
     if (map || descent > 0.47) {
@@ -866,7 +927,7 @@ async function start() {
           Number(!!(keys.KeyA || keys.ArrowLeft)) ||
         (Math.abs(pad?.axes[0]) > 0.1 ? pad.axes[0] : 0);
     acc += descent ? 0 : dt;
-    while (acc >= 1 / 120) {
+    while (!paused && acc >= 1 / 120) {
       let slope = suspension(p, land.height, 1 / 120, p.acceleration ?? 0);
       step(
         p,
@@ -972,7 +1033,7 @@ async function start() {
     rain.position.set(p.x - cx, (p.y || 0) - ((now * 0.012) % 6), p.z - cz);
     land.tick?.(paused ? 0 : dt, p);
     renderer.render(scene, cam);
-    $("msg").hidden = true;
+    if (!interrupted) $("msg").hidden = true;
     if (now - last > 80) {
       last = now;
       if (now - storedAt > 800 && land.clear(p.x, p.z, p.h)) {
