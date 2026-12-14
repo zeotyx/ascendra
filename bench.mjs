@@ -79,6 +79,17 @@ await build({
       enforce: "pre",
       transform(code, id) {
         if (!id.endsWith("/main.ts")) return;
+        if(tag.startsWith("civic"))code=code.replace("sky.position.copy(cam.position);", `
+          car.root.visible=!window.view;if(window.view){
+            const [x,z,b,f,pitch]=window.view;
+            cam.position.set(x-cx,land.height(x,z)+1.62,z-cz);
+            cam.rotation.set(pitch*Math.PI/180,-b*Math.PI/180,0,'YXZ');
+            cam.fov=f;cam.updateProjectionMatrix();
+            $("hud").style.opacity="0";
+          }
+          window.lens=[...cam.position.toArray(),cam.fov,cam.rotation.y];
+          sky.position.copy(cam.position);`)
+
         if (tag === "profile" || tag === "wet-cost")
           code = code.replace(
             "let backend =",
@@ -151,7 +162,7 @@ try {
           device: deviceInfo(),
           stages: window.stages,
           pipelines: window.pipelines,
-          info: telemetry,
+          lens:window.lens,info: telemetry,
         };
       });
       console.log(preset, data.device, data.info.fps);
@@ -160,6 +171,7 @@ try {
     }
   }
   for (let [name, ...opts] of [
+    ["east",4,14,0,0],["school",4,14,0,0],["chase",4,14,0,0],["park",4,14,0,0],["night",4,23,1,0],
     ["river", 0, 17, 0, 0],
     ["rear", 0, 17, 0, 3, -0.49, 0.24, 5.08],
     ["front", 0, 17, 0, 3, 2.49, 0.29, 5.25],
@@ -174,6 +186,11 @@ try {
     if (tag === "profile" || tag === "wet-cost") break;
     if (process.env.ONLY && !process.env.ONLY.split(",").includes(name))
       continue;
+    const views={east:[-3,13,6,36,6.6], school:[-7,1,68,31,9],park:[-69,22,68,38,5]};
+    if(tag.startsWith("civic")) {
+      if(!["east","school","chase","park","night"].includes(name))continue;
+      await page.evaluate(v=>window.view=v,views[name])
+    }else if(["east","school","chase","park","night"].includes(name))continue;
     await page.evaluate((opts) => poseTest(...opts), opts);
     let data = await page.evaluate(
       async (count) => {
@@ -181,7 +198,7 @@ try {
           cpu = [],
           gpu = [],
           prev;
-        for (let i = -165; i <= count; i++) {
+        for (let i = -85; i <= count; i++) {
           let time = await new Promise(requestAnimationFrame);
           if (i > 0) {
             times.push(time - prev);
@@ -194,11 +211,11 @@ try {
           times,
           cpu,
           gpu,
-          info: telemetry,
+          lens:window.lens,info: telemetry,
           heap: performance.memory.usedJSHeapSize,
         };
       },
-      ["river", "rain", "square"].includes(name) ? 180 : 5,
+      ["chase","night","river", "rain", "square"].includes(name) ? 180 : 5,
     );
     writeFileSync(dir + "/" + name + ".json", JSON.stringify(data));
     console.log(
