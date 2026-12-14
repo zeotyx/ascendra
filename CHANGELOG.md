@@ -5,3 +5,4 @@
 - Added striped awnings, counter displays, pendants, dressed stone bases, grouped night windows and glazing variation in mapped cities. Divided the Mánes ribbon windows and added tapered street trees with broader branching.
 - Cached mapped terrain in sixteen filtered patches, reduced geometry allocations and indexed facade quads. Added CPU regeneration profile.
 - Applied asphalt wear to mapped roads, varied damp roughness, tied twilight to sun elevation and added Low and Ultra presets.
+- Replaced constant forward acceleration with an approximate torque curve, gear changes, drag, launch coupling and combined tire demand. Added swept clearance checks, grade holding, pitch response from actual acceleration, and common engine speed for HUD, cockpit and audio.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { step, geo, wrap } from "./drive.mjs";
+import { step, geo, wrap, driveline } from "./drive.mjs";
 import fs from "node:fs";
 const car = () => ({ x: 0, z: 0, h: 0, v: 0, slip: 0, steer: 0 });
 function run(p, n, g, t = 0, valid = () => true) {
@@ -178,4 +178,51 @@ test("surfaced car has valid moving and rigid patches", () => {
     assert(a.every(Number.isFinite));
     assert(b.every((i) => Number.isInteger(i) && i >= 0 && i < a.length / 3));
   }
+});
+
+test("six gears, bounded revs and level-road launch", () => {
+  const p = car(),
+    gears = new Set();
+  let launch = 0;
+  for (let i = 1; i <= 6000; i++) {
+    run(p, 1, 1);
+    const { gear, rpm } = driveline(p);
+    if (gear !== "N") gears.add(gear);
+    assert.ok(rpm >= 870 && rpm <= 8200);
+    if (!launch && p.v * 3.6 >= 100) launch = i / 120;
+  }
+  assert.deepEqual([...gears], [1, 2, 3, 4, 5, 6]);
+  assert.ok(launch > 3.4 && launch < 4.6, String(launch));
+  assert.ok(p.v * 3.6 > 300 && p.v <= 91);
+});
+test("wet stopping distance and combined braking while turning", () => {
+  const stop = (grip, turn) => {
+    const p = { ...car(), v: 100 / 3.6 };
+    for (let i = 0; p.v > 0 && i < 900; i++)
+      step(p, -1, turn, false, grip, 1 / 120, () => true);
+    assert.equal(p.v, 0);
+    return p;
+  };
+  const dry = stop(1, 0),
+    wet = stop(0.77, 0),
+    curve = stop(1, 1);
+  assert.ok(-dry.z > 31 && -dry.z < 39);
+  assert.ok(-wet.z > -dry.z * 1.2);
+  assert.ok(curve.h > 0.1 && curve.x > 0);
+});
+test("high speed sweep rejects a thin barrier and permits backing out", () => {
+  const p = { ...car(), v: 90 };
+  step(p, 1, 0, false, 1, 1 / 120, (x, z) => z > -0.3 || z < -0.61);
+  assert.equal(p.z, 0);
+  assert.ok(p.v < 0);
+  run(p, 30, -1);
+  assert.ok(p.z > 0);
+  assert.equal(driveline(p).gear, "R");
+});
+test("handbrake holds a stationary car on a grade", () => {
+  const p = car();
+  for (let i = 0; i < 240; i++)
+    step(p, 0, 0, true, 1, 1 / 120, () => true, 0.12);
+  assert.equal(p.v, 0);
+  assert.equal(p.z, 0);
 });

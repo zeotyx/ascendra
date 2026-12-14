@@ -1,5 +1,7 @@
 # Overnight branch from 271f14a
 
+The fixed-step model in drive.mjs uses an inferred 1650 kg mass, 0.34 m tire radius, 426 kW power cap, six forward ratios and 3.36 final drive. Values are tuning assumptions. No validated manufacturer simulation is implied. On level ground, 120 Hz full throttle reaches 100 km/h in 3.45 s and full braking stops from 100 km/h in 34.18 m dry or 44.13 m wet. Tests cover a thin obstacle, rest on a grade with the handbrake, six ratios and combined steering and braking.
+
 Start with DEVELOPMENT_BACKLOG.md and CHANGELOG.md. Earlier notes below are historical. The new editable master is Overnight.blend. Keep the prior Studio files for comparison. Regenerate from the project root with Blender 4.3.2 and Node 24.
 
 ```sh

@@ -11,3 +11,4 @@
 - Revised coachwork, rear lens covers, plate recess, rolled exhaust tips, seat detailing and regenerated Blender/GLB assembly.
 - Reviewed the car at rest and with doors open. Added city shop and vegetation pass. More distant architecture still repeats and trees still rely on alpha cutouts.
 - Completed terrain reuse, typed geometry, lighting and quality presets. Remaining shift costs need incremental facade and road batching.
+- Driveline, combined grip and sweep regression tests pass. Further work includes per-wheel slip, limited-slip differential and contact impulses.

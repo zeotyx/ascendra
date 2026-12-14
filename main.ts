@@ -17,7 +17,7 @@ import { instruments } from "./instruments";
 import { vehicle } from "./car";
 import { world, mod } from "./world";
 import { suspension } from "./surface.mjs";
-import { geo, step } from "./drive.mjs";
+import { geo, step, driveline } from "./drive.mjs";
 const $ = (id): any => document.getElementById(id),
   V = T.Vector3,
   D = Math.PI / 180;
@@ -826,7 +826,7 @@ async function start() {
         (Math.abs(pad?.axes[0]) > 0.1 ? pad.axes[0] : 0);
     acc += descent ? 0 : dt;
     while (acc >= 1 / 120) {
-      let slope = suspension(p, land.height, 1 / 120, gas * 8);
+      let slope = suspension(p, land.height, 1 / 120, p.acceleration ?? 0);
       step(
         p,
         open ? 0 : gas,
@@ -844,10 +844,8 @@ async function start() {
       cz = snap(p.z);
       refreshLand();
     }
-    let speed = Math.round(Math.abs(p.v) * 3.6),
-      g = Math.min(6, 1 + Math.floor(speed / 53)),
-      gear = p.v < -0.1 ? "R" : speed ? g : "N",
-      rpm = Math.round(870 + (speed * 97) / (1 + (g - 1) * 0.68));
+    const speed = Math.round(Math.abs(p.v) * 3.6);
+    const { gear, rpm } = driveline(p);
     if (sound) sound.frequency.value = rpm / 19;
     car.root.position.set(p.x - cx, 0.032 + (p.y || 0), p.z - cz);
     contact.rotation.z = 0;
