@@ -26,7 +26,8 @@ def spline(t,k):
     u=(t-b[0])/(c[0]-b[0])
     return b[k]+(c[k]-b[k])*smooth(u)+(c[0]-b[0])*u*(1-u)*((1-u)*(c[k]-a[k])/(c[0]-a[0])-u*(d[k]-b[k])/(d[0]-b[0]))
 def depth(t,f):
-    return t+.255*smooth((-t-1.82)/.474)*f**4-.224*smooth((t-1.76)/.52)*f**5
+    cap=.042*(1-sqrt(max(0,1-smooth((f-.91)/.09)**2)))
+    return t+smooth((-t-1.82)/.474)*(.215*f**4+cap)-smooth((t-1.76)/.52)*(.186*f**5+cap)
 def crown(t,f):
     c=spline(t,2);h=spline(t,3)
     return c+(h-c)*smooth(f/.89)+.011*(1-f*f)-.019*smooth((f-.91)/.09)
@@ -53,7 +54,7 @@ for name,a,b in [('nose',-2.294,-.896),('tail',.4,2.28)]:
     for t in longitudinal(a,b):
         left=shoulder(t,-1)[:-1];right=shoulder(t,1)[:-1]
         rows.append(left+[skin(t,f,-1) for f in F[:0:-1]]+[skin(t,f,1) for f in F]+right[::-1])
-    patch(name,rows)
+    patch(name,rows,True)
 for s in (-1,1):
     rows=[]
     for i in range(39):
@@ -108,7 +109,7 @@ def face(s,f,h,end):
         d=depth(t,f)+.027*sin(pi*(h-.13)/.59)-.018*smooth((.235-h)/.107)
     else:
         d=depth(t,f)+.038*sin(pi*(h-.127)/.315)
-    return s*f*r,h,d if f<.99 else depth(t,f)
+    return s*f*r,h,lerp(d,depth(t,f),smooth((f-.92)/.08))
 for end in [0,1]:
     t=2.28 if end else -2.294
     rows=[]
@@ -131,7 +132,7 @@ for s in [-1,1]:
     # Side intake blade below the rear quarter window.
     grid('vent',18,5,lambda u,v:(s*(.998+.023*u),.805+.028*u+.031*v,.488+.744*u))
     # Front lower splitter follows the radiused nose.
-    grid('splitter',26,5,lambda u,v:(s*u*.907,.129+.037*v,depth(-2.294,u*.96)-.022-.016*sin(pi*v)))
+    grid('splitter',26,5,lambda u,v:(s*u*.907,.129+.037*v,depth(-2.294,u*.96)-.022-.016*sin(pi*v)),s<0)
 grid('scuttle' ,12,28,lambda u,v:((2*v-1)*.92,.739+.015*sin(pi*v),-.921+.46*u))
 grid('windshield',32,44,lambda u,v:((2*v-1)*lerp(.855,.644,u),.753+.384*u+.03*sin(pi*u)+.026*(1-(2*v-1)**2),lerp(-1.109,-.265,u)-.078*(1-(2*v-1)**2)))
 grid('roof',30,42,lambda u,v:((2*v-1)*(.644+.024*sin(pi*u)),1.137+.029*sin(pi*u)+.026*(1-(2*v-1)**2)+.011*u,lerp(-.265,.529,u)-.078*(1-u)*(1-(2*v-1)**2)))
@@ -149,7 +150,7 @@ for s in [-1,1]:
                 return opening(u,v,.006+d*(.019 if end else .043))
             grid('throat',14,3,flange,s<0)
     # continuous horizontal hood shut line
-    grid('shut',16,1,lambda u,v:skin(-2.124+v*.006,u*.531,s))
+    grid('shut',16,1,lambda u,v:skin(-2.124+v*.006,u*.531,s),s<0)
 for key in ('shut','seam'):
     a=out[key][0]
     for j in range(1,len(a),3):a[j]+=.002
@@ -172,7 +173,7 @@ for i in range(6):
     def louvre(t,u):
         q=(i+u*1.13)/6.24
         x=(t*2-1)*(.606+.041*q)
-        return x,1.141-.277*q+.024*sin(pi*q)+.053*u+.011*sin(t*pi),.55+1.072*q+.028*sin(t*pi)
+        return x,1.141-.277*q+.024*sin(pi*q)+.046*u+.011*sin(t*pi),.55+1.072*q+.028*sin(t*pi)
     grid('louvre',22,4,louvre)
 # Emergency and parking light cover at the trailing roof edge.
 grid('stop',20,2,lambda i,j:((i-.5)*.49,1.132+.019*j,.548+.005*sin(pi*i)))

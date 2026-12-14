@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 let browser = await chromium.launch({
@@ -31,8 +33,11 @@ try {
       height: process.env.FULL ? 1080 : 500,
     },
   });
-  if(process.env.POSE)
-    await page.addInitScript(p=>localStorage.pose=JSON.stringify(p), JSON.parse(process.env.POSE))
+  if (process.env.POSE)
+    await page.addInitScript(
+      (p) => (localStorage.pose = JSON.stringify(p)),
+      JSON.parse(process.env.POSE),
+    );
   if (process.env.ROAD && !process.env.TRIP)
     process.env.TRIP = JSON.stringify({
       name: "Prague",
@@ -47,6 +52,17 @@ try {
       (l) => (localStorage.lastTrip = JSON.stringify(l)),
       JSON.parse(process.env.TRIP),
     );
+  const verified = [];
+  if (process.env.MODEL)
+    page.on("response", async (response) => {
+      let asset = new URL(response.url()).pathname.slice(1);
+      if (!["body.json", "grille.json", "wheel.json"].includes(asset)) return;
+      const sha = (b) => createHash("sha256").update(b).digest("hex");
+      let digest = sha(await response.body());
+      assert.equal(digest, sha(readFileSync("public/" + asset)));
+      verified.push(asset);
+      console.log(asset, digest);
+    });
   await page.route("**/*", (r) =>
     r.request().url().startsWith("http://127.0.0.1:4178/")
       ? process.env.OFFLINE
@@ -154,21 +170,49 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if(process.env.MODEL){
-    const tag=process.env.MODEL
-    const capture=async (name)=>{await frame(12);await shot(tag+'-'+name)}
-    await page.waitForTimeout(1000)
-    await capture('road')
-    for(let i=0;i<3;i++)await key('c')
-    await page.mouse.wheel(0,-195)
-    await capture('front')
-    await page.mouse.move(600,485);await page.mouse.down()
-    await page.mouse.move(322,453,{steps:10})
-    await capture('side')
-    await page.mouse.move(210,480,{steps:10});await page.mouse.up()
-    await capture('rear')
-    await key('e');await page.waitForTimeout(1250);await capture('open')
-    await browser.close();process.exit(0)
+  if (process.env.CABIN) {
+    await frame(40);
+    await key("c");
+    await frame(12);
+    await shot("new-cockpit");
+    await page.keyboard.down("w");
+    await page.keyboard.down("d");
+    await frame(28);
+    await shot("new-wheel");
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.MODEL) {
+    const tag = process.env.MODEL;
+    const capture = async (name) => {
+      await frame(12);
+      await shot(tag + "-" + name);
+    };
+    await page.waitForTimeout(1000);
+    await capture("road");
+    for (let i = 0; i < 3; i++) await key("c");
+    await page.mouse.wheel(0, -195);
+    await capture("front");
+    await page.mouse.move(600, 485);
+    await page.mouse.down();
+    await page.mouse.move(322, 453, { steps: 10 });
+    await capture("side");
+    await page.mouse.move(210, 480, { steps: 10 });
+    await page.mouse.up();
+    await capture("rear");
+    await key("e");
+    await page.waitForTimeout(1250);
+    await capture("open");
+    await key("e");
+    await page.waitForTimeout(1400);
+    await page.mouse.move(210, 480);
+    await page.mouse.down();
+    await page.mouse.move(715, 453, { steps: 10 });
+    await page.mouse.up();
+    await capture("wall");
+    assert.equal(verified.length, 3);
+    await browser.close();
+    process.exit(0);
   }
   if (process.env.CITIES) {
     const cdp = await page.context().newCDPSession(page);
@@ -178,7 +222,7 @@ try {
       await frame(20);
       const current = await page.evaluate(() => window.telemetry);
       assert.equal(current.loc.kind, k);
-      console.log("position",current.x,current.z,current.h)
+      console.log("position", current.x, current.z, current.h);
       await shot("mapped-" + label);
       if (k === 0 && process.env.RETURNED) break;
       await page.keyboard.down("w");

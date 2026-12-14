@@ -156,3 +156,26 @@ test("DCC exported fascia geometry", () => {
   }
   assert.equal(count, 4608);
 });
+test("surfaced car has valid moving and rigid patches", () => {
+  const car = JSON.parse(fs.readFileSync("public/body.json"));
+  for (const key of [
+    "lip",
+    "forged",
+    "quarter",
+    "sail",
+    "door1",
+    "door-1",
+    "splitter",
+    "louvre",
+    "lamptrim",
+    "ruby",
+    "optic",
+  ])
+    assert(car[key]);
+  for (const [a, b] of Object.values(car)) {
+    assert.equal(a.length % 3, 0);
+    assert.equal(b.length % 3, 0);
+    assert(a.every(Number.isFinite));
+    assert(b.every((i) => Number.isInteger(i) && i >= 0 && i < a.length / 3));
+  }
+});

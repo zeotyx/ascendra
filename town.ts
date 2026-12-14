@@ -1,3 +1,4 @@
+import { bays } from "./bays";
 import { tower, theatre } from "./landmarks";
 import { traffic } from "./traffic";
 import * as T from "three/webgpu";
@@ -216,6 +217,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       roughness: 0.31,
     }),
   );
+  const frontage = bays(group, geometry, night);
   const wall = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -342,6 +344,50 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
           }
           continue;
         }
+        let a = (u - x) / len,
+          b = (v - z) / len,
+          rot = Math.atan2(-b, a);
+        function piece(t, y, d, w, h, l, c, k = "box") {
+          add(
+            x + t * a - b * d * side,
+            y,
+            z + t * b + a * d * side,
+            w,
+            h,
+            l,
+            c,
+            k,
+            rot,
+          );
+        }
+        let range = distance((x + u) / 2, (z + v) / 2);
+        if (
+          len >= 2.8 &&
+          h > 3 &&
+          level > 2.65 &&
+          range < (high ? 176 : 131) &&
+          ring === r
+        ) {
+          frontage.build({
+            x: x - cx,
+            z: z - cz,
+            a,
+            b,
+            side,
+            len,
+            base,
+            top,
+            bottom,
+            n,
+            level,
+            floors,
+            color,
+            id,
+            piece,
+            range,
+          });
+          continue;
+        }
         for (let [s, t] of [
           [0, 0],
           [1, 0],
@@ -364,22 +410,6 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
           distance((x + u) / 2, (z + v) / 2) > (high ? 190 : 116)
         )
           continue;
-        let a = (u - x) / len,
-          b = (v - z) / len,
-          rot = Math.atan2(-b, a);
-        function piece(t, y, d, w, h, l, c, k = "box") {
-          add(
-            x + t * a - b * d * side,
-            y,
-            z + t * b + a * d * side,
-            w,
-            h,
-            l,
-            c,
-            k,
-            rot,
-          );
-        }
         piece(len / 2, base + 0.24, 0.08, len, 0.56, 0.18, 0x897965);
         if (id % 3 === 0)
           piece(len / 2, base + level + 0.02, 0.14, len, 0.28, 0.32, 0xcab9a4);
@@ -472,6 +502,7 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       }
     }
   }
+  frontage.finish();
   wall.finish();
   roof.finish();
   for (let [, r] of data.g) {

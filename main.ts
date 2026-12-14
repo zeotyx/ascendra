@@ -462,6 +462,15 @@ async function start() {
     scene.environmentIntensity = night ? 0.18 : 0.63;
     refreshLand();
   }
+  function snap(metres: number) {
+    const size = cityFor(loc) ? 4 : 300;
+    return Math.round(metres / size) * size;
+  }
+  function needsShift() {
+    return cityFor(loc)
+      ? Math.hypot(p.x - cx, p.z - cz) > 105
+      : Math.max(Math.abs(p.x - cx), Math.abs(p.z - cz)) > 212;
+  }
   function refreshLand() {
     sun.shadow.needsUpdate = true;
     land?.dispose();
@@ -500,8 +509,8 @@ async function start() {
     }
     loc = l;
     recover();
-    cx = Math.round(p.x / 300) * 300;
-    cz = Math.round(p.z / 300) * 300;
+    cx = snap(p.x);
+    cz = snap(p.z);
     lights = l.kind == 2;
     $("hour").value = hour ?? (lights ? 21 : 17);
     $("weather").value = lights ? "Rain" : "Clear";
@@ -742,9 +751,9 @@ async function start() {
       y: land.height(lastPose.x, lastPose.z),
     });
   }
-  if (Math.abs(p.x - cx) > 212 || Math.abs(p.z - cz) > 212) {
-    cx = Math.round(p.x / 300) * 300;
-    cz = Math.round(p.z / 300) * 300;
+  if (needsShift()) {
+    cx = snap(p.x);
+    cz = snap(p.z);
     refreshLand();
   }
   let mini = $("mini").getContext("2d");
@@ -813,9 +822,9 @@ async function start() {
       );
       acc -= 1 / 120;
     }
-    if (Math.abs(p.z - cz) > 212 || Math.abs(p.x - cx) > 212) {
-      cx = Math.round(p.x / 300) * 300;
-      cz = Math.round(p.z / 300) * 300;
+    if (needsShift()) {
+      cx = snap(p.x);
+      cz = snap(p.z);
       refreshLand();
     }
     let speed = Math.round(Math.abs(p.v) * 3.6),
@@ -851,7 +860,7 @@ async function start() {
       back
         ? local(0, 2, -6)
         : mode == 1
-          ? local(-0.38, 1.009, -0.145)
+          ? local(-0.38, 1.033, -0.018)
           : mode == 2
             ? local(0, 1.016, -1.02)
             : mode == 3
@@ -862,22 +871,24 @@ async function start() {
                 )
               : local(0.64, 1.86, 6.19),
     );
-    let zoomCorrection=1
-    if(land.clearance && (mode===3||mode===0||back)){
-      let delta=cam.position.clone().sub(car.root.position),span=delta.length()
-      for(let d=.55;d<span;d+=.14){
-        let t=d/span
-        if(land.clearance(p.x+delta.x*t,p.z+delta.z*t,.29))continue
-        cam.position.lerpVectors(local(0,.62,0),cam.position,t)
-        zoomCorrection=Math.min(1.8,1/t)
-        break
+    let zoomCorrection = 1;
+    if (land.clearance && (mode === 3 || mode === 0 || back)) {
+      let delta = cam.position.clone().sub(car.root.position),
+        span = delta.length();
+      for (let d = 0.55; d < span; d += 0.14) {
+        let t = d / span;
+        if (land.clearance(p.x + delta.x * t, p.z + delta.z * t, 0.29))
+          continue;
+        cam.position.lerpVectors(local(0, 0.62, 0), cam.position, t);
+        zoomCorrection = Math.min(1.8, 1 / t);
+        break;
       }
     }
     cam.lookAt(
       back || mode == 3
         ? local(0, 0.61, 0)
         : mode == 1
-          ? local(-0.38, 0.69, -8)
+          ? local(-0.38, -0.47, -8)
           : mode == 2
             ? local(0, 0.4, -9)
             : local(-0.32, 0.93, -4),
@@ -891,7 +902,12 @@ async function start() {
     if (!$("stable").checked) cam.rotateZ(p.roll || 0);
     if (mode === 1) cam.near = 0.078;
     else cam.near = 0.045;
-    cam.fov = mode == 3 ? 2*Math.atan(Math.tan(21*D)*zoomCorrection)/D : mode == 1 ? 78 : +$("fov").value;
+    cam.fov =
+      mode == 3
+        ? (2 * Math.atan(Math.tan(21 * D) * zoomCorrection)) / D
+        : mode == 1
+          ? 78
+          : +$("fov").value;
     cam.updateProjectionMatrix();
     sky.position.copy(cam.position);
     sun.position.copy(dir.value).multiplyScalar(115).add(car.root.position);

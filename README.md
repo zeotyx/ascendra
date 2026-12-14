@@ -16,7 +16,7 @@ NASA Visible Earth Blue Marble July (supplied JPEG and reduced boot texture). Na
 
 ## Graphics revision
 
-The packaged game requires no build tools. Orbit-Drive.blend is the separate editable car assembly. Keep it alongside the project if editing it. The game loads baked vehicle data, not the Blender application. The original source files are preserved. For asset developers only, regenerate body.json with `blender --factory-startup -b -P coachwork.py`. Rebuilding the Blender assembly requires a fresh project copy with no existing Orbit-Drive.blend, and a writable ../../work folder. Run `node transfer.mjs`, then `blender --factory-startup -b --python-exit-code 1 -P studio.py`. The latter exports the grille and native scene. The static transfer excludes the grille to avoid duplicating it.
+The packaged game requires no build tools. Orbit-Drive-Studio.blend is the editable vehicle assembly and Orbit-Drive-Studio.glb is its portable static counterpart. The browser uses baked panels, wheel and grille data and adds dynamic instruments and animation. Developer instructions are in HANDOFF.md.
 
 Optional asset rebuilds use `node assets.mjs` for Poly Haven and `node build-relief.mjs` for elevation tiles. They require a network connection. The actual game only reads local files. The world dataset is 1024 × 1024 signed metres in Web Mercator with polar clamping. Four regional 160 × 160 patches supply terrain context independently of the generated street profile.
 
@@ -25,5 +25,3 @@ Additional tests with the launcher running include `TRAVEL=1 node play.mjs` for 
 ## Czech streets
 
 Press M and choose Prague or Pardubice, then Drive here. Both featured city centres load offline street data, sloped terrain, footprint buildings, green space, water and local minimaps. Select a coordinate within 1.45 km on each axis of either anchor to start on a nearby mapped road. Each extract extends 1.68 km along each axis. The car stays within its road network. At the edge, turn back or choose another destination. The wider world retains generated roads. Ultra city detail is an additional checkbox in the pause menu. Select High first, then enable Ultra.
-
-The Blender road revision is in the source folder as Orbit-Drive-Road.blend. Preserve the original Orbit-Drive.blend. The separate collection adds the curved fascia over the existing assembly. The browser replaces the corresponding trim at runtime. See HANDOFF.md for tests and development instructions.

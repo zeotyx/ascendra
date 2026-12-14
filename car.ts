@@ -4,6 +4,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 export function vehicle(wheelData, panels) {
   const root = new T.Group(),
     body = new T.Group();
+  root.name = "Chassis";
+  body.name = "Sprung body";
   root.add(body);
   let paint = new T.MeshPhysicalMaterial({
     color: 0xffbf02,
@@ -105,50 +107,174 @@ export function vehicle(wheelData, panels) {
     lens = mat(0x2d3946, 0.55, 0.09);
   red.roughness = 0.15;
   red.metalness = 0.25;
-  for(let key of ["lip","rocker","scoop","pillar","buttress","sail","wing","chin","rear"])coach(key,paint)
-  for(let key of ["wells","duct","wingduct","inlet","throat","lamptrim","scuttle","shut","seam"])coach(key,black)
-  coach("frame",rubber);coach("divider",rubber);coach("vent",black);coach("jamb",rubber);coach("splitter",paint)
-  coach("headbed",mat(0x12141a,.31,.25));coach("eyelid",silver);coach("optic",lens);coach("beam",white)
-  coach("headlens",glass)
-  coach("louvre",mat(0x161b22,.46,.24))
-  coach("quarter",mat(0x1b2531,.32,.1))
-  coach("ruby",red);coach("crystal",rev);coach("stop",red)
-  coach("flute",mat(0x91151c,.34,.18))
-  if(panels.grille)coach("grille",gun)
-  box(0,.596,2.288,.914,.126,.017,black)
-  box(0,.393,2.306,.49,.136,.013,gun)
-  box(0,.397,2.315,.438,.098,.007,mat(0xfaf9ee,.18,.32))
-  if(typeof document!=="undefined"){
-    let plate=document.createElement("canvas");plate.width=512;plate.height=116
-    let ctx=plate.getContext("2d");ctx.fillStyle="#ecece7";ctx.fillRect(0,0,512,116)
-    ctx.fillStyle="#1a3672";ctx.fillRect(0,0,42,116)
-    ctx.fillStyle="#fff";ctx.font="bold 21px sans-serif";ctx.fillText("CZ",6,103)
-    ctx.fillStyle="#11161b";ctx.font="bold 89px monospace";ctx.fillText("OD  0620",59,91)
-    let number=new T.CanvasTexture(plate);number.colorSpace=T.SRGBColorSpace
-    mesh(new T.PlaneGeometry(.443,.102),new T.MeshStandardMaterial({map:number}),0,.397,2.323)
+  for (let key of [
+    "lip",
+    "rocker",
+    "scoop",
+    "pillar",
+    "buttress",
+    "sail",
+    "wing",
+    "chin",
+    "rear",
+  ])
+    coach(key, paint);
+  for (let key of [
+    "wells",
+    "duct",
+    "wingduct",
+    "inlet",
+    "throat",
+    "lamptrim",
+    "scuttle",
+    "shut",
+    "seam",
+  ])
+    coach(key, black);
+  coach("frame", rubber);
+  coach("divider", rubber);
+  coach("vent", black);
+  coach("jamb", rubber);
+  coach("splitter", paint);
+  coach("headbed", mat(0x12141a, 0.31, 0.25));
+  coach("eyelid", silver);
+  coach("optic", lens);
+  coach("beam", white);
+  coach("headlens", glass);
+  coach("louvre", mat(0x161b22, 0.46, 0.24));
+  coach("quarter", mat(0x1b2531, 0.32, 0.1));
+  coach("ruby", red);
+  coach("crystal", rev);
+  coach("stop", red);
+  coach("flute", mat(0x91151c, 0.34, 0.18));
+  if (panels.grille) coach("grille", gun);
+  box(0, 0.596, 2.288, 0.914, 0.126, 0.017, black);
+  box(0, 0.393, 2.306, 0.49, 0.136, 0.013, gun);
+  box(0, 0.397, 2.315, 0.438, 0.098, 0.007, mat(0xfaf9ee, 0.18, 0.32));
+  if (typeof document !== "undefined") {
+    let plate = document.createElement("canvas");
+    plate.width = 512;
+    plate.height = 116;
+    let ctx = plate.getContext("2d");
+    ctx.fillStyle = "#ecece7";
+    ctx.fillRect(0, 0, 512, 116);
+    ctx.fillStyle = "#1a3672";
+    ctx.fillRect(0, 0, 42, 116);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 21px sans-serif";
+    ctx.fillText("CZ", 6, 103);
+    ctx.fillStyle = "#11161b";
+    ctx.font = "bold 89px monospace";
+    ctx.fillText("OD  0620", 59, 91);
+    let number = new T.CanvasTexture(plate);
+    number.colorSpace = T.SRGBColorSpace;
+    mesh(
+      new T.PlaneGeometry(0.443, 0.102),
+      new T.MeshStandardMaterial({ map: number }),
+      0,
+      0.397,
+      2.323,
+    );
   }
-  box(-.199,.397,2.32,.031,.099,.009,mat(0x184887))
-  box(0,.19,2.25,.601,.142,.08,black)
-  box(0,.233,2.287,.475,.073,.03,black)
-  for(let i=-1;i<=1;i++)bead(Array.from({length:28},(_,j)=>{
-   let f=(j/27-.5)*1.9;return [.945*f,.132+.006*i,-2.319+.255*f**4]
-  }),.005,gun)
-  bead(Array.from({length:22},(_,j)=>{let f=j/21*1.25-.625;return [f,.76+.002*Math.cos(f*2),2.279-.224*(f/.97)**5*Math.sign(f)]}),.004,gun)
-  panel([[-.85,.19,.351],[.85,.19,.351],[.685,1.131,.51],[-.685,1.131,.51]],rubber)
-  box(0,.129,0,1.67,.055,4.35,black)
-  box(0,.267,-2.283,.839,.205,.034,black)
-  for(let j=-19;j<=19;j++)box(j*.021,.267,-2.302,.004,.191,.006,gun)
+  box(-0.199, 0.397, 2.32, 0.031, 0.099, 0.009, mat(0x184887));
+  box(0, 0.19, 2.25, 0.601, 0.142, 0.08, black);
+  box(0, 0.233, 2.287, 0.475, 0.073, 0.03, black);
+  for (let i = -1; i <= 1; i++)
+    bead(
+      Array.from({ length: 28 }, (_, j) => {
+        let f = (j / 27 - 0.5) * 1.9;
+        return [0.945 * f, 0.132 + 0.006 * i, -2.319 + 0.215 * f ** 4];
+      }),
+      0.005,
+      gun,
+    );
+  bead(
+    Array.from({ length: 22 }, (_, j) => {
+      let f = (j / 21) * 1.25 - 0.625;
+      return [
+        f,
+        0.76 + 0.002 * Math.cos(f * 2),
+        2.279 - 0.186 * (f / 0.97) ** 5 * Math.sign(f),
+      ];
+    }),
+    0.004,
+    gun,
+  );
+  panel(
+    [
+      [-0.85, 0.19, 0.351],
+      [0.85, 0.19, 0.351],
+      [0.685, 1.131, 0.51],
+      [-0.685, 1.131, 0.51],
+    ],
+    rubber,
+  );
+  box(0, 0.129, 0, 1.67, 0.055, 4.35, black);
+  box(0, 0.267, -2.283, 0.839, 0.205, 0.034, black);
+  for (let j = -19; j <= 19; j++)
+    box(j * 0.021, 0.267, -2.302, 0.004, 0.191, 0.006, gun);
 
-
-  box(0,1.12,.14,1.27,.018,.73,black)
-  panel([[-.65,1.135,.51],[.65,1.135,.51],[.692,.837,1.74],[-.692,.837,1.74]],black)
-  // Formed bucket backs terminate under the headrest.
+  box(0, 1.12, 0.14, 1.27, 0.018, 0.73, black);
+  panel(
+    [
+      [-0.65, 1.135, 0.51],
+      [0.65, 1.135, 0.51],
+      [0.692, 0.837, 1.74],
+      [-0.692, 0.837, 1.74],
+    ],
+    black,
+  );
+  // Rubber seals run continuously down the sill and rear jamb.
+  for (let side of [-1, 1]) {
+    bead(
+      [
+        [side * 0.886, 0.195, -0.886],
+        [side * 0.887, 0.186, -0.465],
+        [side * 0.888, 0.178, 0.227],
+        [side * 0.893, 0.203, 0.372],
+        [side * 0.911, 0.394, 0.387],
+        [side * 0.927, 0.74, 0.39],
+      ],
+      0.019,
+      rubber,
+    );
+    bead(
+      [
+        [side * 0.786, 0.176, -0.773],
+        [side * 0.79, 0.171, -0.376],
+        [side * 0.79, 0.167, 0.22],
+      ],
+      0.011,
+      silver,
+    );
+    // Double-walled roof rail.
+    bead(
+      [
+        [side * 0.651, 1.135, -0.265],
+        [side * 0.665, 1.165, 0.05],
+        [side * 0.666, 1.161, 0.32],
+        [side * 0.65, 1.146, 0.52],
+      ],
+      0.013,
+      paint,
+    );
+    bead(
+      [
+        [side * 0.96, 0.801, 0.52],
+        [side * 0.936, 0.8, 0.68],
+        [side * 0.94, 0.822, 0.91],
+      ],
+      0.012,
+      gun,
+    );
+  }
   let wheels = [],
     doors = [],
     lights = [];
   for (let s of [-1, 1]) {
     let door = new T.Group();
     body.add(door);
+    door.name = s < 0 ? "Left hinge" : "Right hinge";
     doors.push(door);
     door.position.set(s * 0.943, 0.726, -0.896);
     panel(
@@ -219,18 +345,60 @@ export function vehicle(wheelData, panels) {
       silver,
       0.16 * s,
       0.131,
-      0.275,
+      0.292,
       door,
-    ).scale.set(0.106, 0.042, 0.022);
-    bead([ [s*.91,.721,-.877],[s*.905,.708,-1.052],[s*.853,.732,-1.14]],.013,rubber)
-    for(let k=0;k<8;k++){
-      let f=.51+.048*k
-      bead(Array.from({length:6},(_,i)=>{let y=.191+i*.035;return [s*f*.945,y,-2.294+.255*f**4+.038*Math.sin(Math.PI*(y-.127)/.315)-.018]}),.003,gun)
+    ).scale.set(0.111, 0.046, 0.023);
+    bead(
+      [
+        [s * 0.91, 0.721, -0.877],
+        [s * 0.905, 0.708, -1.052],
+        [s * 0.853, 0.732, -1.14],
+      ],
+      0.013,
+      rubber,
+    );
+    for (let k = 0; k < 8; k++) {
+      let f = 0.51 + 0.048 * k;
+      bead(
+        Array.from({ length: 6 }, (_, i) => {
+          let y = 0.191 + i * 0.035;
+          return [
+            s * f * 0.945,
+            y,
+            -2.294 +
+              0.215 * f ** 4 +
+              0.038 * Math.sin((Math.PI * (y - 0.127)) / 0.315) -
+              0.018,
+          ];
+        }),
+        0.003,
+        gun,
+      );
     }
-    for(let j=0;j<7;j++){
-      bead(Array.from({length:10},(_,i)=>{let f=.52+.384*i/9;return [s*f*.97,.261+j*.037,2.28-.213*f**5+.027*Math.sin(Math.PI*(.131+j*.037)/.59)+.013]}),.004,rubber)
+    for (let j = 0; j < 7; j++) {
+      bead(
+        Array.from({ length: 10 }, (_, i) => {
+          let f = 0.52 + (0.384 * i) / 9;
+          return [
+            s * f * 0.97,
+            0.261 + j * 0.037,
+            2.28 -
+              0.186 * f ** 5 +
+              0.027 * Math.sin((Math.PI * (0.131 + j * 0.037)) / 0.59) +
+              0.013,
+          ];
+        }),
+        0.004,
+        rubber,
+      );
     }
-    mesh(new T.TorusGeometry(.071,.008,12,44),silver,s*.088,.221,2.366)
+    mesh(
+      new T.TorusGeometry(0.071, 0.008, 12, 44),
+      silver,
+      s * 0.088,
+      0.221,
+      2.366,
+    );
     for (let m of [silver, black])
       mesh(
         new T.CylinderGeometry(
@@ -252,6 +420,8 @@ export function vehicle(wheelData, panels) {
     for (let z of [-1.33, 1.33]) {
       let pivot = new T.Group(),
         roll = new T.Group();
+      pivot.name = (s < 0 ? "L" : "R") + (z < 0 ? " front steer" : " rear hub");
+      roll.name = "Wheel rotation";
       root.add(pivot);
       pivot.position.set(0.846 * s, 0.344, z);
       pivot.add(roll);
@@ -263,10 +433,12 @@ export function vehicle(wheelData, panels) {
         g.computeVertexNormals();
         mesh(g, i ? silver : rubber, 0, 0, 0, roll).scale.x = s;
       });
-      const [rim,indices]=panels.forged
-      const forged=new T.BufferGeometry()
-      forged.setAttribute("position",new T.Float32BufferAttribute(rim,3));forged.setIndex(indices);forged.computeVertexNormals()
-      mesh(forged,silver,0,0,0,roll).scale.x=s
+      const [rim, indices] = panels.forged;
+      const forged = new T.BufferGeometry();
+      forged.setAttribute("position", new T.Float32BufferAttribute(rim, 3));
+      forged.setIndex(indices);
+      forged.computeVertexNormals();
+      mesh(forged, silver, 0, 0, 0, roll).scale.x = s;
       for (let j = 0; j < 5; j++) {
         let a = j * Math.PI * 0.4;
         mesh(
@@ -314,13 +486,78 @@ export function vehicle(wheelData, panels) {
         ).rotation.z = Math.PI / 2;
       box(0.119 * s, 0, 0.146, 0.042, 0.161, 0.062, mat(0xe22f14), pivot);
     }
-    mesh(new RoundedBoxGeometry(.471,.56,.165,5,.082),black,s*.394,.788,.282).rotation.x=.21;
-    for(let j of [-1,1])mesh(new T.SphereGeometry(1,22,12),rubber,s*.394+j*.176,.707,.16).scale.set(.059,.20,.11)
+    mesh(
+      new RoundedBoxGeometry(0.471, 0.56, 0.165, 5, 0.082),
+      black,
+      s * 0.394,
+      0.788,
+      0.282,
+    ).rotation.x = 0.21;
+    for (let j of [-1, 1])
+      mesh(
+        new T.SphereGeometry(1, 22, 12),
+        rubber,
+        s * 0.394 + j * 0.176,
+        0.707,
+        0.16,
+      ).scale.set(0.059, 0.2, 0.11);
     box(s * 0.39, 0.97, 0.325, 0.28, 0.198, 0.104, rubber);
   }
-  mesh(new RoundedBoxGeometry(1.61,.156,.506,5,.075),rubber,0,.736,-.695)
-  bead([[-.743,.795,-.593],[-.38,.816,-.543],[0,.824,-.561],[.385,.811,-.553],[.747,.794,-.582]],.004,gun)
-  box(0, 0.687, -0.14, 0.28, 0.235, 0.872, rubber);
+  mesh(
+    new RoundedBoxGeometry(1.61, 0.156, 0.506, 5, 0.075),
+    rubber,
+    0,
+    0.736,
+    -0.695,
+  );
+  bead(
+    [
+      [-0.743, 0.795, -0.593],
+      [-0.38, 0.816, -0.543],
+      [0, 0.824, -0.561],
+      [0.385, 0.811, -0.553],
+      [0.747, 0.794, -0.582],
+    ],
+    0.004,
+    gun,
+  );
+  mesh(
+    new RoundedBoxGeometry(0.274, 0.215, 0.846, 5, 0.059),
+    rubber,
+    0,
+    0.58,
+    -0.12,
+  );
+  mesh(
+    new RoundedBoxGeometry(0.256, 0.025, 0.338, 3, 0.011),
+    gun,
+    0,
+    0.697,
+    -0.18,
+  );
+  mesh(
+    new RoundedBoxGeometry(0.181, 0.013, 0.21, 2, 0.006),
+    silver,
+    0,
+    0.715,
+    -0.169,
+  );
+  for (let k = -2; k <= 2; k++)
+    box(k * 0.031, 0.723, -0.169, 0.012, 0.004, 0.161, black);
+  box(0, 0.723, -0.169, 0.142, 0.004, 0.014, black);
+  for (let a of [-1, 1]) {
+    bead(
+      [
+        [a * 0.13, 0.68, -0.031],
+        [a * 0.137, 0.684, -0.332],
+        [a * 0.14, 0.735, -0.423],
+      ],
+      0.004,
+      gun,
+    );
+    for (let k = 0; k < 4; k++)
+      box(a * 0.108, 0.716, -0.068 - 0.062 * k, 0.018, 0.019, 0.034, black);
+  }
   for (let a of [-0.68, -0.096, 0.091, 0.66]) {
     mesh(new T.TorusGeometry(0.045, 0.004, 6, 24), silver, a, 0.764, -0.447);
     for (let i = -2; i <= 2; i++)
@@ -329,7 +566,6 @@ export function vehicle(wheelData, panels) {
   for (let i = 0; i < 6; i++)
     box(0, 0.655 + i * 0.014, -0.33, 0.16, 0.006, 0.007, silver);
   for (let i of [-1, 1]) {
-    box(i * 0.122, 0.81, -0.163, 0.006, 0.007, 0.55, silver);
     for (let j = 0; j < 5; j++)
       box(i * 0.392 + j * 0.018, 0.804, 0.199, 0.002, 0.35, 0.013, rubber);
   }
@@ -347,8 +583,8 @@ export function vehicle(wheelData, panels) {
     box(a * 0.39, 0.495, -0.018, 0.43, 0.128, 0.536, black);
     box(a * 0.393, 0.732, 0.103, 0.371, 0.42, 0.072, rubber).rotation.x = 0.25;
   }
-  mesh(new T.SphereGeometry(0.037, 24, 16), silver, 0, 0.91, -0.168);
-  mesh(new T.CylinderGeometry(0.009, 0.013, 0.105), gun, 0, 0.85, -0.168);
+  mesh(new T.SphereGeometry(0.033, 24, 16), silver, 0, 0.829, -0.168);
+  mesh(new T.CylinderGeometry(0.009, 0.013, 0.105), gun, 0, 0.773, -0.168);
   for (let j of [-1, 1]) {
     bead(
       [
@@ -369,33 +605,141 @@ export function vehicle(wheelData, panels) {
       gun,
     );
   }
-  mesh(new RoundedBoxGeometry(.45,.235,.193,6,.059),rubber,-.38,.853,-.545)
-  bead([[-.589,.821,-.457],[-.562,.93,-.466],[-.482,.961,-.464],[-.38,.972,-.461],[-.255,.965,-.468],[-.19,.924,-.47],[-.173,.821,-.459]],.013,black)
-  let steering = mesh(
-    new T.TorusGeometry(0.164, 0.019, 10, 40),
-    black,
-    -0.382,
-    0.821,
-    -0.381,
+  mesh(
+    new RoundedBoxGeometry(0.45, 0.235, 0.193, 6, 0.059),
+    rubber,
+    -0.38,
+    0.853,
+    -0.545,
   );
-  steering.rotation.x = -0.34;
-  box(0, 0, 0, 0.307, 0.035, 0.024, silver, steering);
-  box(0, 0, 0, 0.118, 0.089, 0.056, black, steering);
+  bead(
+    [
+      [-0.589, 0.821, -0.457],
+      [-0.562, 0.93, -0.466],
+      [-0.482, 0.961, -0.464],
+      [-0.38, 0.972, -0.461],
+      [-0.255, 0.965, -0.468],
+      [-0.19, 0.924, -0.47],
+      [-0.173, 0.821, -0.459],
+    ],
+    0.013,
+    black,
+  );
+  const leather = mat(0x17181a, 0.045, 0.58),
+    brushed = mat(0x6a7075, 0.77, 0.31);
+  let steering = mesh(
+    new T.TorusGeometry(0.164, 0.017, 16, 72),
+    leather,
+    -0.382,
+    0.77,
+    -0.375,
+  );
+  steering.name = "Steering column";
+  steering.rotation.x = -0.31;
+  mesh(
+    new T.TorusGeometry(0.149, 0.0018, 6, 72),
+    mat(0x84613a, 0.1, 0.76),
+    0,
+    0,
+    0.009,
+    steering,
+  );
+  for (let angle of [0, Math.PI, Math.PI * 1.5]) {
+    const x = Math.cos(angle),
+      y = Math.sin(angle);
+    mesh(
+      new RoundedBoxGeometry(0.134, 0.039, 0.028, 3, 0.011),
+      leather,
+      x * 0.104,
+      y * 0.104 - 0.01,
+      0.003,
+      steering,
+    ).rotation.z = angle;
+    mesh(
+      new RoundedBoxGeometry(0.084, 0.017, 0.007, 2, 0.003),
+      brushed,
+      x * 0.104,
+      y * 0.104 - 0.01,
+      0.017,
+      steering,
+    ).rotation.z = angle;
+  }
+  mesh(
+    new T.SphereGeometry(1, 36, 20),
+    rubber,
+    0,
+    -0.004,
+    0.011,
+    steering,
+  ).scale.set(0.083, 0.069, 0.042);
+  mesh(
+    new T.TorusGeometry(0.036, 0.002, 8, 36),
+    brushed,
+    0,
+    -0.004,
+    0.048,
+    steering,
+  );
+  mesh(new T.CircleGeometry(0.033, 36), black, 0, -0.004, 0.052, steering);
+  mesh(
+    new T.TorusGeometry(0.016, 0.0022, 7, 32),
+    mat(0xcfa335, 0.65, 0.3),
+    0,
+    -0.004,
+    0.053,
+    steering,
+  );
+  for (let s of [-1, 1]) {
+    mesh(
+      new RoundedBoxGeometry(0.029, 0.119, 0.012, 3, 0.005),
+      brushed,
+      -0.38 + s * 0.146,
+      0.821,
+      -0.423,
+    ).rotation.z = -s * 0.18;
+    mesh(
+      new T.TorusGeometry(0.059, 0.0036, 8, 56),
+      brushed,
+      -0.38 + s * 0.103,
+      0.87,
+      -0.434,
+    );
+    mesh(
+      new T.TorusGeometry(0.055, 0.002, 8, 56),
+      black,
+      -0.38 + s * 0.103,
+      0.87,
+      -0.432,
+    );
+  }
+  for (let a of [-0.68, -0.096, 0.091, 0.66]) {
+    mesh(new T.CircleGeometry(0.043, 28), black, a, 0.764, -0.434);
+    for (let i = -2; i <= 2; i++)
+      box(
+        a,
+        0.764 + i * 0.012,
+        -0.432,
+        0.074 - 0.004 * i * i,
+        0.004,
+        0.009,
+        brushed,
+      );
+  }
   const dial =
     typeof document === "undefined" ? null : document.createElement("canvas");
   if (dial) {
-    dial.width = 512;
-    dial.height = 192;
+    dial.width = 1024;
+    dial.height = 384;
   }
   let ctx = dial?.getContext("2d"),
     texture = dial ? new T.CanvasTexture(dial) : null;
   if (texture) texture.colorSpace = T.SRGBColorSpace;
   mesh(
-    new T.PlaneGeometry(0.372, 0.139),
+    new T.PlaneGeometry(0.336, 0.126),
     new T.MeshBasicMaterial({ map: texture }),
     -0.38,
-    0.874,
-    -0.442,
+    0.877,
+    -0.44,
   );
   // Batch rigid parts without collapsing steering or animated pivots.
   for (const parent of [body, ...doors, ...wheels.map((w) => w.roll)]) {
@@ -405,7 +749,8 @@ export function vehicle(wheelData, panels) {
         !obj.isMesh ||
         obj.children.length ||
         obj === steering ||
-        obj.material === glass || obj.material.map
+        obj.material === glass ||
+        obj.material.map
       )
         continue;
       let a = parts.get(obj.material) || [];
@@ -452,19 +797,28 @@ export function vehicle(wheelData, panels) {
       let reading = speed + "-" + rpm + "-" + gear;
       if (!ctx || reading === lastDial) return;
       lastDial = reading;
-      ctx.fillStyle = "#101317";
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.fillStyle = "#070b0e";
       ctx.fillRect(0, 0, 512, 192);
       ctx.fillStyle = "white";
-      ctx.font = "bold 75px monospace";
+      ctx.font = "bold 54px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(speed + "", 256, 121);
+      ctx.fillText(speed + "", 256, 95);
       ctx.font = "bold 33px monospace";
-      ctx.fillText(gear, 256, 166);
+      ctx.fillText(gear, 256, 151);
       for (let j of [0, 1]) {
         let x = j ? 413 : 99;
-        ctx.lineWidth = 5;
+        let grad = ctx.createRadialGradient(x, 106, 2, x, 106, 83);
+        grad.addColorStop(0, "#343b42");
+        grad.addColorStop(1, "#070b0d");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, 106, 82, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.fillStyle = "#f3f1e7";
+        ctx.lineWidth = 2;
         for (let k = 0; k <= 32; k++) {
-          let a = 2.35 + k * 0.147;
+          let a = 2.35 + (k * Math.PI * 1.5) / 32;
           ctx.strokeStyle = k > 26 ? "#ff5936" : "#b0c6d9";
           ctx.beginPath();
           ctx.moveTo(x + Math.cos(a) * 80, 106 + Math.sin(a) * 80);
@@ -473,18 +827,31 @@ export function vehicle(wheelData, panels) {
             106 + Math.sin(a) * (k % 4 ? 75 : 65),
           );
           ctx.stroke();
+          if (k % 4 === 0) {
+            ctx.font = "bold 13px sans-serif";
+            ctx.fillText(
+              String((k / 4) * (j ? 1 : 45)),
+              x + Math.cos(a) * 52,
+              111 + Math.sin(a) * 52,
+            );
+          }
         }
-        let a = 2.35 + 4.7 * (j ? rpm / 9000 : speed / 360);
-        ctx.strokeStyle = "#ffae13";
+        let a = 2.35 + 4.7 * (j ? Math.min(1, rpm / 8000) : speed / 360);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ffad19";
         ctx.beginPath();
         ctx.moveTo(x, 106);
         ctx.lineTo(x + Math.cos(a) * 63, 106 + Math.sin(a) * 63);
         ctx.stroke();
-        ctx.font = "bold 19px monospace";
-        ctx.fillText(j ? rpm + " RPM" : "KM/H", x, 166);
+        ctx.font = "bold 14px monospace";
+        ctx.fillText(j ? rpm + " RPM" : "KM/H", x, 164);
+        ctx.beginPath();
+        ctx.arc(x, 106, 7, 0, Math.PI * 2);
+        ctx.fillStyle = "#afb2b4";
+        ctx.fill();
       }
       ctx.fillStyle = "#ffc200";
-      ctx.fillRect(14, 12, rpm / 18, 7);
+      ctx.fillRect(198, 23, Math.min(115, rpm / 70), 4);
       texture.needsUpdate = true;
     },
   };

@@ -1,3 +1,26 @@
+# Orbit Drive · Road GT model checkpoint
+
+Launch Play-Orbit-Drive beside dist. Source and Git history are in outputs/OrbitDrive. The previous visual baseline is 6e88820 and the first body revision is 7ddc433. Matched game frames are in ../Models.jpg and studio views in ../Studio-comparison.jpg. The earlier geographic and physics notes below are historical.
+
+## Active model pipeline
+
+- coachwork.py is the editable surface generator. Run blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P coachwork.py from the project. Its public/body.json includes the new fascia, door skins, lamp assemblies and wheel faces. wheel.py supplies the retained tire and barrel. car.ts assembles and animates the components with public/grille.json. The old fascia.json, transfer.mjs, studio.py and rear.py belong to the previous model. Do not mix the legacy overlays into this one.
+- Run node assembly.mjs then blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assembly.py -- /absolute/new-file.blend with an unused path and a writable ../../work/surf. This produces the editable scene and a matching GLB. The saved deliverables are Orbit-Drive-Studio.blend and Orbit-Drive-Studio.glb. They include the steering column, wheel and hinge pivots. Game canvas instrumentation, license text, light changes, door animation and suspension remain in the browser implementation. No baked motion clips or texture UVs in the exchange mesh.
+- The supplied front, profile and rear photos informed hood taper, the side blade, five wheel openings and lamp proportions. Surface depths and unseen structures are inferred. Trim, plate and cockpit graphics are original. Axle spacing remains 2.66 m, hubs at +/-0.846 m and nominal radius 0.34 m. Three reference studio views shared ../../work/surf/lock.json. The live DCC session retains the original scene and a study, with OD · Road GT selected at verification. A separate background process saved the new assembly without replacing the open file.
+- bays.ts builds near-field openings from the building perimeter, with reveal depths, shop displays, glazing, mouldings, parapets and balcony rails. Mapped areas use a 4 m snapped centre and rebuild beyond 105 m. Other destinations retain the previous pooling and shift thresholds. The inspection camera tests the line from the car against footprint edges and widens its view when walls constrain it.
+
+## Verification
+
+Type check, production build and 14 tests passed. Vite still warns about bundle size. node motion.mjs sampled 210 frames with steering lock, wheel rotation, doors, +/-12 mm wheel travel and the cockpit viewpoint. Sampled maximum outer wheel radius about the nominal axle was 349 mm versus a 375 mm inner lip. Minimum sampled eye-to-door vertex distance was 288 mm. This is not exhaustive collision validation.
+
+The Blender audit reported 152,522 triangles and 77 objects versus 89,180 triangles and 57 objects in Orbit-Drive-Road.blend. Zero degenerate faces, inconsistent shared edges or non-manifold edges other than open borders. Open borders remain on the assembled skins. The GLB reimport audit passed with no differences in counts, hierarchy, bounds, pivots, material assignments or UV set counts. See ../../work/surf/delivery/audit.json and ../../work/surf/reimport/comparison.json.
+
+Use VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json NATIVE=1 FULL=1 OFFLINE=1 with MODEL=new node play.mjs, CABIN=1 node play.mjs and CITIES=1 node play.mjs separately. MODEL verifies body, grille and wheel bytes, then captures fixed inspection poses. CABIN exercises steering. CITIES performs the three-second accelerations and return trip. RTX 3050 Laptop, 1080p High, WebGPU. Prague 60.54 fps average, 48.43 fps 1% low, 19.9 ms p95, 20.7 ms max, 214 MiB JS used. Pardubice 59.99 fps average, 47.17 fps 1% low, 19.6 ms p95, 21.5 ms max, 91 MiB JS used. JS snapshots vary with garbage collection. These samples exclude origin shifts and startup.
+
+## Next edits
+
+Drive an extended mapped route across several 105 m shifts and profile transient allocations. Move facade generation and ground masks to incremental cached tiles. Continue reducing repeated interiors and distant window patterns. Architecture and tree models still use generated details. Improve mirror reflections, cockpit stitching and rear deck material transitions. At extreme steering angles a spoke can cover part of the virtual dial. Dynamic reflections, full planetary continuity and exact photographic matching remain open. No user account or extra assets are needed to play.
+
 # Orbit Drive · Czech centre checkpoint
 
 Playable Linux build in ../OrbitDrive-Linux.tar.gz. Start ./Play-Orbit-Drive alongside dist. See README.md for controls. Original project history starts at 1e22ef3 in this local Git repository. The map checkpoint is cb71076 and the first integration is 5d67b0e. Keep the parent home Git repository separate.
