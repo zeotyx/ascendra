@@ -1,8 +1,13 @@
 # Orbit Drive development queue
 
-Use HANDOFF.md for commands and Evidence/Overnight for the comparison set. The current playable milestone is cd6bee8. Keep history and existing quality controls.
+Use HANDOFF.md and Evidence/Waterfront for the latest comparison and reproducible commands.
 
-## Next work in order
+1. Measure hardware frame times, isolate shadow, foliage and reflection costs and reduce neighborhood stalls.
+2. Break up repeated interiors, roofs and distant riverside blocks. Add varied street furniture and improve traffic models.
+3. Compare rear quarter continuity, glass and wheel detail against the reference photos in daylight.
+4. Improve rural grades, surveyed woodland placement, atmospheric depth and close Earth transitions.
+
+## Earlier queue through cd6bee8
 
 1. **Car silhouette and optics.** Compare drive-side and drive-front at matching perspective with the original photographs in Reference-Kit. Concentrate on the rather square bumper corners, thick pillars, flat intake and front lens highlights. Blend the skin boundaries in coachwork.py, then inspect the runtime panel gaps, full steering travel and open hinge clearance. Run the independent Blender round trip.
 2. **City detail and stalls.** Instrument bays.ts and town.ts separately during the 108 m benchmark. Retain facade and curb geometry by spatial region across shifts. Make distant walls agree with near shops and vary window framing, rooflines and building entrances. Check transitions by driving the same path both ways. Ultra must remain selectable.

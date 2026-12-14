@@ -56,6 +56,27 @@ try {
     const t = await read();
     console.log(name, t.loc.name, t.mode, t.speed);
   };
+  async function verifyPresets() {
+    for (const [id, res, reflect, ultra] of [
+      ["low", "0.5", false, false],
+      ["balanced", "0.75", false, false],
+      ["maximum", "1.5", true, true],
+      ["cinematic", "2", true, true],
+      ["detail", "1", true, false],
+    ]) {
+      const prefs = await page.evaluate((id) => {
+        document.getElementById(id).click();
+        const result = JSON.parse(localStorage.viewPrefs);
+        result.pixels = document.querySelector("body > canvas").width;
+        return result;
+      }, id);
+      assert.equal(prefs.pixels, 880 * Number(res));
+      assert.deepEqual(
+        [prefs.res, prefs.reflect, prefs.ultra],
+        [res, reflect, ultra],
+      );
+    }
+  }
   if (process.env.AUDIT) {
     await shot("river");
     if (process.env.AUDIT !== "quick") {
@@ -82,8 +103,35 @@ try {
         }
         assert.ok(await page.isHidden("#panel"));
         await shot(name);
-        await key("m");
+        if (name !== "square") await key("m");
       }
+    }
+    if (process.env.VERIFY) {
+      await page.keyboard.down("w");
+      await page.keyboard.down("d");
+      const parked = await read();
+      for (let i = 0; i < 3; i++) await advance();
+      await page.keyboard.up("w");
+      await page.keyboard.up("d");
+      const moved = await read();
+      assert.ok(moved.speed > 0 && parked.h !== moved.h);
+      await page.keyboard.down("s");
+      await advance();
+      await page.keyboard.up("s");
+      assert.ok((await read()).speed < moved.speed);
+      await key("r");
+      await advance();
+      assert.equal((await read()).speed, 0);
+      await key("Escape");
+      await verifyPresets();
+      await shot("settings");
+      await page.evaluate(() => {
+        const weather = document.getElementById("weather");
+        weather.value = "Rain";
+        weather.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await key("Escape");
+      await shot("wet");
     }
     assert.deepEqual(errors, []);
     await browser.close();
@@ -217,22 +265,7 @@ try {
   }
   if (process.env.TOURS) {
     await key("Escape");
-    for (const [id, res, reflect, ultra] of [
-      ["low", "0.5", false, false],
-      ["balanced", "0.75", false, false],
-      ["maximum", "1.5", true, true],
-      ["cinematic", "2", true, true],
-      ["detail", "1", true, false],
-    ]) {
-      const prefs = await page.evaluate((id) => {
-        document.getElementById(id).click();
-        return JSON.parse(localStorage.viewPrefs);
-      }, id);
-      assert.deepEqual(
-        [prefs.res, prefs.reflect, prefs.ultra],
-        [res, reflect, ultra],
-      );
-    }
+    await verifyPresets();
     await shot("presets");
     await key("Escape");
     await shot("resumed");

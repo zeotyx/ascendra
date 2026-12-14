@@ -1,3 +1,95 @@
+# Waterfront graphics reconstruction
+
+Start on `codex/orbit-drive-overnight` at the bundle tip. The baseline for this pass is `e0ee9bb`. The last section below preserves the earlier development notes. The graphics branch is local. No new external publishing was attempted after the earlier push rejection.
+
+## Run and inspect
+
+The complete Git bundle restores with the following commands. Skip the first two in the current checkout. Node 24.22.3, Three.js 0.187.0 and Blender 4.3.2 were used.
+
+```sh
+git clone -b codex/orbit-drive-overnight OrbitDrive-Waterfront.bundle OrbitDrive
+cd OrbitDrive
+npm ci --cache /tmp/npm --no-audit --no-fund
+npm run check
+npm test
+npm run build
+node motion.mjs
+node verify_runtime.mjs
+npm exec -- vite preview --host 127.0.0.1 --port 4178 --strictPort
+```
+
+Open http://127.0.0.1:4178/ or append ?gl for WebGL 2. Compare ?gl&single to isolate shadow cost. The standalone Linux x86-64 build needs only the supplied executable and dist folder. The dashboard and controls are unchanged. Esc opens graphics presets. Medium preserves the earlier Balanced configuration. Cinematic is Ultra with 200% pixel ratio, four times the native pixel count.
+
+From the repo root, after building, use these separate review commands with a local Chromium executable. Playwright intercepts production URLs for the visual checks. Use only the timing mode for real frame intervals.
+
+```sh
+mkdir -p ../shots
+export CHROMIUM=/usr/bin/chromium
+TAG=delivery AUDIT=1 VERIFY=1 node review.mjs
+TAG=present node review.mjs
+TAG=street SEARCH=1 node review.mjs
+TAG=trips TOURS=1 node review.mjs
+node profile.mjs
+OFFLINE=1 TIMING=10 node play.mjs
+```
+
+Compare Evidence/Waterfront/before to the new gameplay views. The river start is Masarykovo nábřeží. The benchmark extends along the embankment from approximately local Z −300 m through +225 m, with the same detail systems used in both cities. Street planting follows southbound segments when road and structure clearance allow. It was inferred from 07-road0.jpg. This is a representative reconstruction. There is no claim of an exact cadastral or botanical survey.
+
+## Architecture and data flow
+
+- main.ts uses WebGPURenderer with its WebGL 2 backend on this host. ACES and exposure 0.88 stay constant. The color maps and atlas use sRGB. ARM and normal maps remain linear. The HDR provides global prefiltered illumination. Daylight now uses two camera-relative shadow cascades out to 148 m and revised sky and ground fill. The sky has two wind rates, directional cloud shading and approximate atmospheric absorption. There is no volumetric cloud integration.
+- town.ts builds a bordered 608² ground profile per 300 m patch with road-aligned wear, grime, building proximity and dampness. Facades use per-vertex shading, two plaster families and recessed geometry. Cells are 60 m across. Extra inactive facade buffers are limited to 28 MiB of typed arrays and 11 rebuilds. Active cells and other allocations are separate. Rapid movement still causes synchronous work.
+- probe.ts renders nearby simplified building shells, vegetation and sky into a 128 px per face cube, refreshed after 22 m or a world rebuild. It excludes the vehicle and moving traffic. Probe parallax and window reflections are approximate. Wet roads use roughness and normal variation. The planar water pass is still confined to the existing generated water regions. There are no screen-space reflections.
+- grove.ts loads eight depth slices, a distant crown, a reduced solid stem and two varieties of fir. The original fallback is retained. The source models are too dense for unrestricted instancing. At some angles leaf slices separate, and the distant firs are crossed impostors. The forest and fields use generated roads and an elevation cue from the world DEM. Actual forest boundaries and terrain continuity remain unfinished.
+- coachwork.py creates the runtime body and aperture returns. car.ts assembles the sprung body, articulated parts, wheels, materials and live instruments. The browser intentionally loads the generated panel data. Waterfront.glb is the separately verified exchange assembly. It retains pivots but does not embed runtime telemetry or live driving logic.
+
+## Asset rebuilds
+
+All runtime derivatives are included. Optional networked rebuilds use Python 3 and curl. Complete credits are in ASSET-MANIFEST.md and CREDITS.md. Blender DCC MCP and the named modeling skill were unavailable on this machine. The following background commands are sufficient.
+
+```sh
+python3 scans.py
+python3 fetch_tree.py /tmp/botany tree_small_02
+python3 fetch_tree.py /tmp/fir fir_tree_01
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P canopy.py -- /tmp/botany
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P fir.py -- /tmp/fir
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P coachwork.py
+node assembly.mjs
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assembly.py -- "$PWD/Next.blend"
+blender -b --disable-autoexec Next.blend --python-exit-code 1 -P verify_assembly.py
+blender -b --disable-autoexec Next.blend --python-exit-code 1 -P studio_review.py
+```
+
+Use a fresh output name for each master. The inspection script writes seven JPEGs under Evidence/Waterfront/studio without saving lights or cameras to the master. verify_runtime.mjs targets the shipped Waterfront.glb and checks the expected count, normals, clearcoat, glass and hinge and steering groups in Three.js. Update the filename and expected count when deliberately promoting a different assembly. The current model has 83 objects and 191,806 triangles. The Blender round trip checks parentage, pivots, geometry counts and world bounds.
+
+## Verification and performance
+
+TypeScript, 24 tests, production build, motion sweep and runtime GLB validation passed. Vite still warns about large JS chunks. Chromium rendered all seven destinations in the audit including Earth, plus the settings and wet road capture. The Pardubice drive verified speed, heading, braking and recovery. Each of the five presets passed saved-state and canvas-width checks. The steering sweep reported wheel radius 0.349 m against lip radius 0.375 m and minimum eye distance 0.288 m. This is a geometric check, not an exhaustive collision analysis.
+
+See Evidence/Waterfront/Comparison.jpg and Regions.jpg. Left is e0ee9bb and right is the new pass, using matched cameras and Clear at 17:00 with exposure 0.88. The simulation was stepped for screenshots. See present-* for vehicle views, delivery-* for final scenes, and Studio.jpg for separate Cycles inspections. The intermediate waterfront-* views document the rural repetition before the elevation fix. Remaining issues include repetitive glass bays, smooth empty walls across the river, uniform curbs, simple traffic, somewhat angular rear shoulders and implausibly pristine paint. Maintain readable daylight and compare at normal driving distance before making further changes.
+
+Debian cloud host, AMD EPYC 9V74, four CPU quota, no /dev/dri. Chromium 156.0.8078.79, WebGL 2 via ANGLE Vulkan SwiftShader. One stationary offline High run each at 880×500 in Prague, ten real intervals after warmup. Raw data and timed captures are in Evidence/Waterfront and its before folder. The revised timing is from 09f3a10 before the rural planting and label changes.
+
+| Revision | Mean ms | FPS | Longest ms | JS heap sample |
+| --- | ---: | ---: | ---: | ---: |
+| e0ee9bb | 2539.90 | 0.394 | 2666.6 | 204650592 bytes |
+| 09f3a10 | 3659.85 | 0.273 | 4116.5 | 154333961 bytes |
+
+Mean interval increased 44%. The revised frame reported 369 calls, 2,238,824 triangles and about 154 MiB of estimated textures. Ten observations are too few for a reliable 1% low. No hardware FPS, WebGPU, long-session stability or native-resolution RTX target was verified. For a baseline rerun build e0ee9bb separately and supply its absolute dist path via TEST_DIST to the same timing command above.
+
+Separate Node profile without rendering, 12 neighborhood shifts of 108 m out and back, excluding initial construction. Compare pre-cells.json (cec309c, already using revised graphics) to cpu-final.json. Prague median fell from 308.5 to 117 ms, maximum from 494 to 453 ms. Pardubice median fell from 218 to 209.5 ms, maximum from 421 to 344 ms. Single runs are noisy and spikes remain.
+
+## Continue here
+
+1. Reproduce the river view on a physical GPU at 1080p with both backends. Record at least 300 warm frames per preset. Compare single shadows, reflection toggle and canopy caster cost independently before changing defaults.
+2. Run node profile.mjs after separating facade generation from upload. Spread expensive work across frames and test recentering at speed. Keep High, Ultra and Cinematic selectable.
+3. On the same embankment replace the repeated shop interiors and distant white shells with reference-specific bays, rooflines and landmark silhouettes. Verify street placement against the mapped road data. Recheck the side intake, rear quarter and wheels against Reference-Kit. Extend successful changes to Pardubice.
+4. Add actual land cover and grade transitions for rural pins. Current elevation is a heuristic. See DEVELOPMENT_BACKLOG.md for older open items.
+
+---
+
+# Earlier handoff through e0ee9bb
+
 # Orbit Drive overnight continuation
 
 Local branch `codex/orbit-drive-overnight` started at `271f14a` on main. Gameplay checkpoint `cd6bee8` includes the Prague tram. The subsequent documentation commit contains final measurements and captures. Use `git rev-parse HEAD` for the tip. No remote branch or PR was created. GitHub credentials failed and automatic approval review rejected the push because repository authorization and ownership could not be verified. Preserve the local history.
@@ -154,7 +246,3 @@ TRAVEL=1 node play.mjs
 ## Driving measurement
 
 High detail Prague, WebGPU on the NVIDIA adapter, 1920 × 1080. One straight 3 km run per revision using animation-frame intervals. Before pooling, 49.4 fps average, 18.8 ms p95, 2959.4 ms maximum and 29 frames above 50 ms. After pooling, 3003.94 m in 39.27 seconds, 2328 intervals, 59.29 fps average, 18.7 ms p95, 106.5 ms maximum and 11 frames above 50 ms. These are individual runs, not guarantees. Results exclude startup.
-
-## Waterfront reconstruction after e0ee9bb
-
-The new daylight baseline is in Evidence/Waterfront/before. Use AUDIT=1 TAG=updated CHROMIUM=/usr/bin/chromium node review.mjs for the matched tour. The WebGPU renderer supports its WebGL2 backend. Use ?gl&single to compare the original single shadow map. The original HDR is correctly tagged and color textures already decode as sRGB. Static sky reflections, weak contact lighting, tiled pavements, flattened tree silhouettes and storefront repetition are the largest issues. The game loads generated panels, not the static export.

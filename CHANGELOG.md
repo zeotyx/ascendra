@@ -22,3 +22,4 @@
 - Added local CC0 tree bakes, detailed stems and grass scans, including a planting strip along the west rail. Added a prefiltered local reflection probe in the two mapped cities, using simplified walls, foliage and the live sky.
 - Reworked the coupé cross-sections, undercuts, vent mouths and light housings. Retained the original masters and wrote Waterfront.blend and Waterfront.glb. Added Three.js export validation and Cycles inspection views.
 - Medium uses the old Balanced settings. Cinematic adds 200% pixel ratio on top of Ultra. Existing individual options remain adjustable.
+- Bound inactive facade memory, reused geometry, varied woodland using regional relief and added preset, driving and weather checks. Recorded the SwiftShader regression and separate CPU results in HANDOFF.md.
