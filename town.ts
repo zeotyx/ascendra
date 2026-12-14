@@ -145,7 +145,54 @@ export function releaseGround() {
   for (const tile of groundTiles.values()) tile.dispose();
   groundTiles.clear();
 }
-function terrain(net, group, cx, cz, wet, high) {
+// The same placements drive the fixtures and ground irradiance. Cache even
+// empty edge lists so a new terrain tile never repeats the junction tests.
+const fixtures = new WeakMap<object, number[][]>();
+function lamps(e, valid) {
+  let list = fixtures.get(e);
+  if (!list) {
+    list = [];
+    const { x, z, a, b, w, len } = e;
+    for (let t = 9; t < len - 5; t += 29) {
+      const u = x + a * t - b * (w / 2 + 0.63),
+        v = z + b * t + a * (w / 2 + 0.63);
+      if (!valid(u, v)) list.push([u, v, t]);
+    }
+    fixtures.set(e, list);
+  }
+  return list;
+}
+
+// One metre texels with a two texel border. Ground shading follows grades
+// without coplanar decals or a separate shadow pass for each luminaire.
+function illumination(net, cx, cz) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 304;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "black";
+  c.fillRect(0, 0, 304, 304);
+  c.translate(152 - cx, 152 - cz);
+  c.globalCompositeOperation = "lighter";
+  for (const e of net.edges) {
+    if (Math.abs(e.x - cx) > 166 + e.len || Math.abs(e.z - cz) > 166 + e.len)
+      continue;
+    for (const [u, v] of lamps(e, net.valid)) {
+      const x = u + e.b * 2.25,
+        z = v - e.a * 2.25;
+      if (Math.abs(x - cx) > 164 || Math.abs(z - cz) > 164) continue;
+      const pool = c.createRadialGradient(x, z, 0, x, z, 11);
+      pool.addColorStop(0, "#ffffff");
+      pool.addColorStop(0.26, "#c8c8c8");
+      pool.addColorStop(0.6, "#444444");
+      pool.addColorStop(1, "#000000");
+      c.fillStyle = pool;
+      c.fillRect(x - 11, z - 11, 22, 22);
+    }
+  }
+  return new T.CanvasTexture(canvas);
+}
+
+function terrain(net, group, cx, cz, wet, high, night) {
   const keys = new Set<string>();
   const x = Math.round(cx / 300),
     z = Math.round(cz / 300);
@@ -153,11 +200,11 @@ function terrain(net, group, cx, cz, wet, high) {
     for (let j = z - 2; j < z + 2; j++) {
       const u = i * 300 + 150,
         v = j * 300 + 150;
-      const key = [net.data.lon, wet, high, i, j].join("/");
+      const key = [net.data.lon, wet, high, night, i, j].join("/");
       keys.add(key);
       let tile = groundTiles.get(key);
       if (!tile) {
-        tile = groundTile(net, u, v, wet, high);
+        tile = groundTile(net, u, v, wet, high, night);
         groundTiles.set(key, tile);
       }
       tile.mesh.position.set(u - cx, 0, v - cz);
@@ -169,7 +216,7 @@ function terrain(net, group, cx, cz, wet, high) {
       groundTiles.delete(key);
     }
 }
-function groundTile(net, cx, cz, wet, high) {
+function groundTile(net, cx, cz, wet, high, night) {
   const size = 300;
   // Include adjacent texels for filtered reads at shared borders.
   const pixels = high ? 2048 : 1024,
@@ -209,6 +256,20 @@ function groundTile(net, cx, cz, wet, high) {
     vec3(0.029, 0.095, 0.113).add(wave),
     w,
   );
+  const lightMap = night ? illumination(net, cx, cz) : null;
+  if (lightMap) {
+    const pool = texture(
+      lightMap,
+      uv()
+        .mul(300 / 304)
+        .add(2 / 304),
+    ).r;
+    m.emissiveNode = diffuse
+      .mul(vec3(1.7, 1.08, 0.54))
+      .mul(pool)
+      .mul(w.oneMinus())
+      .mul(b.mul(-0.75).add(1));
+  }
   const arm = sample("arm");
   const rough = wet
     ? arm.g.mul(mix(0.68, variation.mul(2.4).add(0.14), a)).clamp(0.105, 0.86)
@@ -240,6 +301,7 @@ function groundTile(net, cx, cz, wet, high) {
   return {
     mesh,
     dispose() {
+      lightMap?.dispose();
       mask.dispose();
       g.dispose();
       m.dispose();
@@ -370,7 +432,7 @@ function geometry(group, mat, quads = false) {
 export function town(net, group, cx, cz, add, tree, night, wet, high) {
   const { data, height, valid } = net;
   net.mini ??= raster(data, 0, 0, 3400, 4096, true);
-  terrain(net, group, cx, cz, wet, high);
+  terrain(net, group, cx, cz, wet, high, night);
   const stone = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -892,11 +954,8 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
           rot,
         );
     }
-    for (let t = 9; t < len - 5; t += 29) {
-      let u = x + a * t - b * (w / 2 + 0.63),
-        v = z + b * t + a * (w / 2 + 0.63),
-        y = height(u, v);
-      if (valid(u, v)) continue;
+    for (const [u, v, t] of lamps(e, valid)) {
+      const y = height(u, v);
       add(u, y + 3.16, v, 0.102, 6.32, 0.102, 0x43484d);
       add(
         u + b * 0.59,
