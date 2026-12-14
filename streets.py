@@ -49,8 +49,10 @@ def build(id,lat,lon):
      if p.get('name') and g.geom_type.endswith('LineString'):names[p['name']]=round(g.distance(Point(0,0)))
      continue
     if layer=='transportation':
-     if c not in ['minor','primary','secondary','tertiary','trunk','motorway','service','residential','living_street'] or p.get('brunnel')=='tunnel' or not g.geom_type.endswith('LineString'):continue
-     key=('r',c,p.get('oneway',0))
+     if c=='transit' and p.get('subclass')=='tram' and g.geom_type.endswith('LineString'):
+      key=('tram',)
+     elif c not in ['minor','primary','secondary','tertiary','trunk','motorway','service','residential','living_street'] or p.get('brunnel')=='tunnel' or not g.geom_type.endswith('LineString'):continue
+     else:key=('r',c,p.get('oneway',0))
     elif layer=='building':
      if p.get('render_min_height',0)>1:continue
      key=('b',int(p.get('render_height',0)))
@@ -61,10 +63,12 @@ def build(id,lat,lon):
     g=g.intersection(clip)
     if not g.is_empty: groups[key].append(g)
  def coords(r):return [[round(i,2),round(j,2)] for i,j in r.coords]
- out=dict(lat=lat,lon=lon,r=[],b=[],w=[],g=[],poi=poi)
+ out=dict(lat=lat,lon=lon,r=[],b=[],w=[],g=[],tram=[],poi=poi)
  def parts(g):return list(g.geoms) if hasattr(g,'geoms') else [g]
  for key,gs in groups.items():
-  if key[0]=='r':
+  if key[0]=='tram':
+   out['tram']=[coords(l) for g in gs for l in parts(g) if l.geom_type=='LineString' and l.length>2]
+  elif key[0]=='r':
    _,c,one=key
    width=dict(motorway=11,trunk=11,primary=10,secondary=9,tertiary=8,service=4.8).get(c,6.6)
    if one:width=max(4.6,width*.68)

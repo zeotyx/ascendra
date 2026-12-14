@@ -1,4 +1,4 @@
-import {cityFor,loadCity} from "./network.mjs";
+import { cityFor, loadCity } from "./network.mjs";
 import { globe, localRelief, loadRegion } from "./relief";
 import * as T from "three/webgpu";
 import {
@@ -113,12 +113,12 @@ async function start() {
   );
   let sky = new T.Mesh(new T.SphereGeometry(2900, 48, 32), skyMat);
   scene.add(sky);
-  let [wheels, places, panels, grille,fascia] = await Promise.all(
-    ["wheel", "places", "body", "grille","fascia"].map((x) =>
+  let [wheels, places, panels, grille, fascia] = await Promise.all(
+    ["wheel", "places", "body", "grille", "fascia"].map((x) =>
       fetch("/" + x + ".json").then((r) => r.json()),
     ),
   );
-  let car = vehicle(wheels, { ...panels, grille,...fascia });
+  let car = vehicle(wheels, { ...panels, grille, ...fascia });
   scene.add(car.root);
   let oc = document.createElement("canvas");
   oc.width = oc.height = 128;
@@ -368,7 +368,16 @@ async function start() {
   }
   let recent = JSON.parse(localStorage.recent || "[]");
   list("recent", recent);
-  const options = ["ultra","reflect", "utc", "stable", "res", "cap", "fov", "perf"];
+  const options = [
+    "ultra",
+    "reflect",
+    "utc",
+    "stable",
+    "res",
+    "cap",
+    "fov",
+    "perf",
+  ];
   function saveOptions() {
     localStorage.viewPrefs = JSON.stringify(
       Object.fromEntries(
@@ -456,11 +465,20 @@ async function start() {
   function refreshLand() {
     sun.shadow.needsUpdate = true;
     land?.dispose();
-    land = world(scene, loc, cx, cz, night, wet, $("reflect").checked, $("ultra").checked);
+    land = world(
+      scene,
+      loc,
+      cx,
+      cz,
+      night,
+      wet,
+      $("reflect").checked,
+      $("ultra").checked,
+    );
   }
   function recover() {
     p = { x: loc.kind == 2 ? -2.62 : 2.6, z: 0, h: 0, v: 0, slip: 0, steer: 0 };
-    if(cityFor(loc))Object.assign(p,cityFor(loc).spawn(loc.dx,loc.dz));
+    if (cityFor(loc)) Object.assign(p, cityFor(loc).spawn(loc.dx, loc.dz));
     open = false;
     keys = {};
     mode = 0;
@@ -482,12 +500,13 @@ async function start() {
     }
     loc = l;
     recover();
-    cx=Math.round(p.x/300)*300;cz=Math.round(p.z/300)*300;
+    cx = Math.round(p.x / 300) * 300;
+    cz = Math.round(p.z / 300) * 300;
     lights = l.kind == 2;
     $("hour").value = hour ?? (lights ? 21 : 17);
     $("weather").value = lights ? "Rain" : "Clear";
     rebuild();
-    $("credit").hidden=!land.mini;
+    $("credit").hidden = !land.mini;
     $("place").textContent = l.name + "  ·  " + l.country;
     localStorage.lastTrip = JSON.stringify(l);
     toggle(false);
@@ -515,7 +534,8 @@ async function start() {
       $("go").disabled = true;
       let id = req,
         destination = selected.flags;
-      await loadCity(destination);await loadRegion(destination.kind);
+      await loadCity(destination);
+      await loadRegion(destination.kind);
       if (!map || id !== req) return;
       spawn(destination);
       localStorage.removeItem("pose");
@@ -540,7 +560,7 @@ async function start() {
     }
   }
   function preset(scale, reflect, cap) {
-    $("ultra").checked=false;
+    $("ultra").checked = false;
     $("res").value = scale;
     $("reflect").checked = reflect;
     $("cap").checked = cap;
@@ -548,7 +568,10 @@ async function start() {
     rebuild();
     saveOptions();
   }
-  $("ultra").onchange=()=>{rebuild();saveOptions()};
+  $("ultra").onchange = () => {
+    rebuild();
+    saveOptions();
+  };
   $("balanced").onclick = () => preset(0.75, false, true);
   $("detail").onclick = () => preset(1, true, false);
   onresize = resize;
@@ -690,8 +713,16 @@ async function start() {
     drag = null;
   };
   let f = featured[0];
-  const initial=JSON.parse(localStorage.lastTrip || "null") || {name:f[0],country:f[1],lat:f[2],lon:f[3],kind:0}
-  await loadCity(initial);await loadRegion(initial.kind);spawn(initial);
+  const initial = JSON.parse(localStorage.lastTrip || "null") || {
+    name: f[0],
+    country: f[1],
+    lat: f[2],
+    lon: f[3],
+    kind: 0,
+  };
+  await loadCity(initial);
+  await loadRegion(initial.kind);
+  spawn(initial);
   let prev = 0,
     acc = 0,
     fps = 0,
@@ -704,9 +735,18 @@ async function start() {
     lastPose.lon === loc.lon &&
     land.clear(lastPose.x, lastPose.z, lastPose.h)
   ) {
-    Object.assign(p, { x: lastPose.x, z: lastPose.z, h: lastPose.h });
+    Object.assign(p, {
+      x: lastPose.x,
+      z: lastPose.z,
+      h: lastPose.h,
+      y: land.height(lastPose.x, lastPose.z),
+    });
   }
-  if(Math.abs(p.x-cx)>212||Math.abs(p.z-cz)>212){cx=Math.round(p.x/300)*300;cz=Math.round(p.z/300)*300;refreshLand()}
+  if (Math.abs(p.x - cx) > 212 || Math.abs(p.z - cz) > 212) {
+    cx = Math.round(p.x / 300) * 300;
+    cz = Math.round(p.z / 300) * 300;
+    refreshLand();
+  }
   let mini = $("mini").getContext("2d");
   function frame(now) {
     requestAnimationFrame(frame);
@@ -847,6 +887,7 @@ async function start() {
     sun.target.position.copy(car.root.position);
     rain.visible = wet;
     rain.position.set(p.x - cx, (p.y || 0) - ((now * 0.012) % 6), p.z - cz);
+    land.tick?.(paused ? 0 : dt, p);
     renderer.render(scene, cam);
     $("msg").hidden = true;
     if (now - last > 80) {
@@ -873,10 +914,16 @@ async function start() {
           $("hour").value +
           ":00　" +
           $("weather").value,
-        land.elevation ? "Elevation ≈ "+Math.round(land.elevation(p.x,p.z))+" m" : localRelief(loc, p.x, p.z) != null
-          ? "Terrain ≈ " + Math.round(localRelief(loc, p.x, p.z)) + " m · DEM"
-          : "Road Δ " + (p.y || 0).toFixed(1) + " m",
-        land.mini ? "OpenStreetMap · city centre" : loc.kind >= 0 ? "Authored region" : "Generated roads",
+        land.elevation
+          ? "Elevation ≈ " + Math.round(land.elevation(p.x, p.z)) + " m"
+          : localRelief(loc, p.x, p.z) != null
+            ? "Terrain ≈ " + Math.round(localRelief(loc, p.x, p.z)) + " m · DEM"
+            : "Road Δ " + (p.y || 0).toFixed(1) + " m",
+        land.mini
+          ? "OpenStreetMap · city centre"
+          : loc.kind >= 0
+            ? "Authored region"
+            : "Generated roads",
       ].join("\n");
       $("stats").textContent = $("perf").checked
         ? backend + " · " + Math.round(fps) + " FPS"

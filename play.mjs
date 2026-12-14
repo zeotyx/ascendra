@@ -2,21 +2,46 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 let browser = await chromium.launch({
   args: [
-    ...(process.env.NATIVE?["--enable-unsafe-webgpu","--disable-vulkan-surface","--ignore-gpu-blocklist","--enable-features=Vulkan","--use-angle=vulkan","--disable-features=VulkanFromANGLE,DefaultANGLEVulkan"]:process.env.GPU
+    ...(process.env.NATIVE
       ? [
           "--enable-unsafe-webgpu",
-          "--use-vulkan=swiftshader",
+          "--disable-vulkan-surface",
+          "--ignore-gpu-blocklist",
           "--enable-features=Vulkan",
           "--use-angle=vulkan",
+          "--disable-features=VulkanFromANGLE,DefaultANGLEVulkan",
         ]
-      : []),
+      : process.env.GPU
+        ? [
+            "--enable-unsafe-webgpu",
+            "--use-vulkan=swiftshader",
+            "--enable-features=Vulkan",
+            "--use-angle=vulkan",
+          ]
+        : []),
     "--no-sandbox",
     "--enable-unsafe-swiftshader",
     "--disable-dev-shm-usage",
   ],
 });
 try {
-  let page = await browser.newPage({ viewport: { width: process.env.FULL?1920:880, height:process.env.FULL?1080:500 } });
+  let page = await browser.newPage({
+    viewport: {
+      width: process.env.FULL ? 1920 : 880,
+      height: process.env.FULL ? 1080 : 500,
+    },
+  });
+  if(process.env.POSE)
+    await page.addInitScript(p=>localStorage.pose=JSON.stringify(p), JSON.parse(process.env.POSE))
+  if (process.env.ROAD && !process.env.TRIP)
+    process.env.TRIP = JSON.stringify({
+      name: "Prague",
+      country: "Czechia",
+      kind: 0,
+      lat: 50.0755,
+      lon: 14.4142,
+      legacy: true,
+    });
   if (process.env.TRIP)
     await page.addInitScript(
       (l) => (localStorage.lastTrip = JSON.stringify(l)),
@@ -27,7 +52,7 @@ try {
       ? process.env.OFFLINE
         ? r.fulfill({
             path:
-              "dist" +
+              (process.env.TEST_DIST || "dist") +
               (new URL(r.request().url()).pathname === "/"
                 ? "/index.html"
                 : new URL(r.request().url()).pathname),
@@ -43,8 +68,24 @@ try {
     await page.addInitScript(
       () => (localStorage.viewPrefs = JSON.stringify({ res: "0.5" })),
     );
-  await page.goto("http://127.0.0.1:4178/" + (process.env.GPU||process.env.NATIVE ? "" : "?gl"));
-  if(process.env.NATIVE)console.log(await page.evaluate(async()=>{let a=await navigator.gpu?.requestAdapter();return a?[a.info.vendor,a.info.architecture,a.info.description,a.info.isFallbackAdapter]:'No adapter'}))
+  await page.goto(
+    "http://127.0.0.1:4178/" +
+      (process.env.GPU || process.env.NATIVE ? "" : "?gl"),
+  );
+  if (process.env.NATIVE)
+    console.log(
+      await page.evaluate(async () => {
+        let a = await navigator.gpu?.requestAdapter();
+        return a
+          ? [
+              a.info.vendor,
+              a.info.architecture,
+              a.info.description,
+              a.info.isFallbackAdapter,
+            ]
+          : "No adapter";
+      }),
+    );
   let frame = async (n = 2) =>
     page.evaluate(async (n) => {
       while (n--) await new Promise(requestAnimationFrame);
@@ -113,6 +154,72 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.CITIES) {
+    const cdp = await page.context().newCDPSession(page);
+    for (let k of [0, 4, 0]) {
+      const label = k === 0 ? "prague" : "pardubice";
+      await page.waitForTimeout(1400);
+      await frame(20);
+      const current = await page.evaluate(() => window.telemetry);
+      assert.equal(current.loc.kind, k);
+      console.log("position",current.x,current.z,current.h)
+      await shot("mapped-" + label);
+      if (k === 0 && process.env.RETURNED) break;
+      await page.keyboard.down("w");
+      const run = await page.evaluate(async () => {
+        const start = performance.now(),
+          p = window.telemetry;
+        let last = start,
+          t = [],
+          peak = 0;
+        while (last - start < 3000) {
+          await new Promise(requestAnimationFrame);
+          const now = performance.now();
+          t.push(now - last);
+          last = now;
+          peak = Math.max(peak, window.telemetry.speed);
+        }
+        let q = window.telemetry;
+        t.sort((a, b) => a - b);
+        let low = t.slice(-Math.ceil(t.length / 100));
+        return {
+          distance: Math.hypot(q.x - p.x, q.z - p.z),
+          peak,
+          frames: t.length,
+          average: (t.length * 1000) / (last - start),
+          low: (1000 * low.length) / low.reduce((a, b) => a + b),
+          p95: t[Math.floor(0.95 * t.length)],
+          max: t.at(-1),
+        };
+      });
+      await page.keyboard.up("w");
+      assert(run.distance > 10);
+      console.log(label, run, await cdp.send("Runtime.getHeapUsage"));
+      await shot("moving-" + label);
+      await key("r");
+      await frame(10);
+      if (k === 0) {
+        process.env.RETURNED = "1";
+        await key("c");
+        await frame(8);
+        await shot("mapped-cockpit");
+        await key("e");
+        await page.waitForTimeout(1100);
+        await shot("mapped-car");
+      }
+      await key("m");
+      await page
+        .locator("#trips button")
+        .nth(k === 0 ? 4 : 0)
+        .click();
+      await page.click("#go");
+      await page.waitForFunction((k) => window.telemetry.loc.kind !== k, k, {
+        timeout: 60000,
+      });
+    }
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.TRAVEL) {
     await page.keyboard.down("w");
     await page.waitForTimeout(1000);
@@ -134,19 +241,37 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if(process.env.ROAD){
-await frame(20)
-await page.keyboard.down('w')
-const metrics=await page.evaluate(async()=>{
-let start=performance.now(),t=start,ms=[]
-while(window.telemetry.z> -3000 && t-start<90000){
-await new Promise(requestAnimationFrame);const n=performance.now();ms.push(n-t);t=n}
-ms.sort((a,b)=>a-b)
-return {meters:-window.telemetry.z,frames:ms.length,seconds:(t-start)/1000,fps:ms.length*1000/(t-start),p95:ms[Math.floor(ms.length*.95)],max:ms.at(-1),over50:ms.filter(n=>n>50).length}
-})
-console.log(metrics);assert(metrics.meters>=3000)
-await page.keyboard.up('w');await shot('distance')
-await browser.close();process.exit(0)}
+  if (process.env.ROAD) {
+    await frame(20);
+    await page.keyboard.down("w");
+    const metrics = await page.evaluate(async () => {
+      let start = performance.now(),
+        t = start,
+        ms = [];
+      while (window.telemetry.z > -3000 && t - start < 90000) {
+        await new Promise(requestAnimationFrame);
+        const n = performance.now();
+        ms.push(n - t);
+        t = n;
+      }
+      ms.sort((a, b) => a - b);
+      return {
+        meters: -window.telemetry.z,
+        frames: ms.length,
+        seconds: (t - start) / 1000,
+        fps: (ms.length * 1000) / (t - start),
+        p95: ms[Math.floor(ms.length * 0.95)],
+        max: ms.at(-1),
+        over50: ms.filter((n) => n > 50).length,
+      };
+    });
+    console.log(metrics);
+    assert(metrics.meters >= 3000);
+    await page.keyboard.up("w");
+    await shot("distance");
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.BENCH) {
     await frame(12);
     let ms = await page.evaluate(async () => {
@@ -164,10 +289,12 @@ await browser.close();process.exit(0)}
     await key("c");
     await shot("cockpit");
     await key("e");
-    await frame(3);await page.waitForTimeout(1000);
+    await frame(3);
+    await page.waitForTimeout(1000);
     await shot("car");
     await key("m");
-    await frame(6);await page.waitForTimeout(1200);
+    await frame(6);
+    await page.waitForTimeout(1200);
     await shot("earth");
     await browser.close();
     process.exit(0);

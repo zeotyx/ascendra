@@ -109,3 +109,50 @@ test("relief files include elevations in signed metres", () => {
   }
   assert.equal(fs.statSync("public/relief/world.bin").size, 2097152);
 });
+
+import { network, resolveCity } from "./network.mjs";
+for (let [id, name, count] of [
+  [0, "Prague", 6371],
+  [4, "Pardubice", 5142],
+]) {
+  test(name + " map, roof, street clearance, local grade and driving", () => {
+    let base = "public/maps/" + id;
+    let data = JSON.parse(fs.readFileSync(base + ".json"));
+    let dem = new Int16Array(fs.readFileSync(base + ".bin").buffer);
+    let roofs = JSON.parse(fs.readFileSync(base + "-roofs.json"));
+    assert.equal(data.b.length, count);
+    assert.equal(roofs.length, count);
+    assert(roofs.every((r) => r.length % 9 === 0 && r.every(Number.isFinite)));
+    assert.equal(dem.length, 181 ** 2);
+    assert(data.r.length > 1900 && data.w.length && data.g.length > 900);
+    assert.equal(data.tram.length > 0, id === 0);
+    let n = network(data, dem);
+    let p = { ...car(), ...n.spawn() },
+      start = { ...p };
+    assert(n.clear(p.x, p.z, p.h) && n.clearance(p.x, p.z, 2.9));
+    assert(Number.isFinite(p.y));
+    for (let i = 0; i < 300; i++) step(p, 1, 0, false, 1, 1 / 120, n.clear);
+    assert(Math.hypot(p.x - start.x, p.z - start.z) > 12);
+    assert(n.clear(p.x, p.z, p.h));
+    for (let x of [-1200, 0, 1200])
+      for (let z of [-1150, 0, 1150]) {
+        let q = n.spawn(x, z);
+        assert(n.clear(q.x, q.z, q.h));
+        assert(Math.abs(n.height(q.x, q.z) - q.y) < 1e-6);
+      }
+    let pin = { lat: data.lat + 0.002, lon: data.lon + 0.001 };
+    assert.equal(resolveCity(pin), id);
+    assert(Math.abs(pin.dz + 222) < 1);
+  });
+}
+test("DCC exported fascia geometry", () => {
+  const data = JSON.parse(fs.readFileSync("public/fascia.json"));
+  let count = 0;
+  for (let [a, b] of Object.values(data)) {
+    assert(
+      a.every(Number.isFinite) && b.every((i) => i >= 0 && i < a.length / 3),
+    );
+    count += b.length / 3;
+  }
+  assert.equal(count, 4608);
+});

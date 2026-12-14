@@ -107,7 +107,7 @@ export function vehicle(wheelData, panels) {
   red.metalness = 0.25;
   for (let i = -22; i <= 22; i++)
     box(i * 0.019, 0.295, -2.304, 0.005, 0.16, 0.012, gun);
-  if(panels.grille)coach('grille',gun);
+  if (panels.grille) coach("grille", gun);
   box(0, 0.408, 2.302, 0.44, 0.113, 0.016, black);
   for (let i of [-1, 1])
     box(i * 0.18, 0.443, 2.314, 0.014, 0.014, 0.009, silver);
@@ -118,12 +118,15 @@ export function vehicle(wheelData, panels) {
   for (let i = -3; i <= 3; i++)
     box(i * 0.19, 0.132, 2.12, 0.021, 0.111, 0.42, black);
   box(0, 0.735, 2.258, 1.71, 0.016, 0.035, black);
-  if(panels.bumper){
-    coach("bumper",paint);coach("surround",black);coach("ruby",red);coach("crystal",rev)
-  }else box(0, 0.424, 2.218, 1.78, 0.57, 0.104, paint);
+  if (panels.bumper) {
+    coach("bumper", paint);
+    coach("surround", black);
+    coach("ruby", red);
+    coach("crystal", rev);
+  } else box(0, 0.424, 2.218, 1.78, 0.57, 0.104, paint);
   box(0, 0.266, -2.236, 1.44, 0.248, 0.108, paint);
   box(0, 0.301, -2.293, 0.886, 0.19, 0.02, black);
-  box(0, 0.597, 2.279, panels.bumper?.97:1.837, 0.17, 0.028, black);
+  box(0, 0.597, 2.279, panels.bumper ? 0.97 : 1.837, 0.17, 0.028, black);
   box(0, 0.414, 2.29, 0.505, 0.11, 0.015, white);
   box(0, 0.182, 2.27, 0.94, 0.13, 0.06, black);
   box(0, 1.111, 0.14, 1.31, 0.016, 0.78, black);
@@ -348,8 +351,9 @@ export function vehicle(wheelData, panels) {
         0.012,
         gun,
       );
-    if(!panels.bumper)for (let k = 0; k < 6; k++)
-      box(0.704 * s, 0.56 + k * 0.019, 2.322, 0.35, 0.004, 0.005, red);
+    if (!panels.bumper)
+      for (let k = 0; k < 6; k++)
+        box(0.704 * s, 0.56 + k * 0.019, 2.322, 0.35, 0.004, 0.005, red);
     mesh(
       new T.TorusGeometry(0.07, 0.009, 12, 40),
       silver,
@@ -360,26 +364,52 @@ export function vehicle(wheelData, panels) {
 
     box(s * 0.669, 0.289, -2.266, 0.343, 0.17, 0.061, black).rotation.y =
       -s * 0.18;
-    box(s * 0.696, 0.38, 2.292, 0.405, 0.243, 0.039, black).rotation.y=s*.14;
-    if(panels.bumper){
-      for(let j=0;j<4;j++){
-        let x=.594+j*.088
-        box(s*x,.608,2.345-.079*(x/.95)**8,.011,.136,.009,black)
+    box(s * 0.696, 0.38, 2.292, 0.405, 0.243, 0.039, black).rotation.y =
+      s * 0.14;
+    if (panels.bumper) {
+      for (let j = 0; j < 4; j++) {
+        let x = 0.594 + j * 0.088;
+        box(
+          s * x,
+          0.608,
+          2.345 - 0.079 * (x / 0.95) ** 8,
+          0.011,
+          0.136,
+          0.009,
+          black,
+        );
       }
-      for(let k=0;k<5;k++)bead(Array.from({length:10},(_,i)=>{let x=.61+i*.033;return [s*x,.565+k*.022,2.344-.079*(x/.95)**8]}),.003,red)
+      for (let k = 0; k < 5; k++)
+        bead(
+          Array.from({ length: 10 }, (_, i) => {
+            let x = 0.61 + i * 0.033;
+            return [s * x, 0.565 + k * 0.022, 2.344 - 0.079 * (x / 0.95) ** 8];
+          }),
+          0.003,
+          red,
+        );
     }
     for (let i = 0; i < 7; i++)
-      box(s * 0.696, 0.29 + 0.03 * i, 2.314, 0.38, 0.008, 0.01, rubber).rotation.y=s*.14;
-    if(!panels.bumper)for (let i = 0; i < 4; i++)
       box(
-        s * (0.55 + i * 0.094),
-        0.611,
-        2.303,
-        0.085,
-        0.119,
-        0.034,
-        i === 0 ? rev : red,
-      ).rotation.z = 0.22;
+        s * 0.696,
+        0.29 + 0.03 * i,
+        2.314,
+        0.38,
+        0.008,
+        0.01,
+        rubber,
+      ).rotation.y = s * 0.14;
+    if (!panels.bumper)
+      for (let i = 0; i < 4; i++)
+        box(
+          s * (0.55 + i * 0.094),
+          0.611,
+          2.303,
+          0.085,
+          0.119,
+          0.034,
+          i === 0 ? rev : red,
+        ).rotation.z = 0.22;
     for (let m of [silver, black])
       mesh(
         new T.CylinderGeometry(
@@ -536,10 +566,15 @@ export function vehicle(wheelData, panels) {
   steering.rotation.x = -0.34;
   box(0, 0, 0, 0.307, 0.035, 0.024, silver, steering);
   box(0, 0, 0, 0.118, 0.089, 0.056, black, steering);
-  const dial = typeof document==='undefined'?null:document.createElement('canvas')
-  if(dial){dial.width=512;dial.height=192}
-  let ctx=dial?.getContext("2d"),texture=dial?new T.CanvasTexture(dial):null;
-  if(texture)texture.colorSpace=T.SRGBColorSpace;
+  const dial =
+    typeof document === "undefined" ? null : document.createElement("canvas");
+  if (dial) {
+    dial.width = 512;
+    dial.height = 192;
+  }
+  let ctx = dial?.getContext("2d"),
+    texture = dial ? new T.CanvasTexture(dial) : null;
+  if (texture) texture.colorSpace = T.SRGBColorSpace;
   mesh(
     new T.PlaneGeometry(0.372, 0.139),
     new T.MeshBasicMaterial({ map: texture }),

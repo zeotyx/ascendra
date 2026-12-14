@@ -21,3 +21,9 @@ The packaged game requires no build tools. Orbit-Drive.blend is the separate edi
 Optional asset rebuilds use `node assets.mjs` for Poly Haven and `node build-relief.mjs` for elevation tiles. They require a network connection. The actual game only reads local files. The world dataset is 1024 × 1024 signed metres in Web Mercator with polar clamping. Four regional 160 × 160 patches supply terrain context independently of the generated street profile.
 
 Additional tests with the launcher running include `TRAVEL=1 node play.mjs` for driving and four destinations, `VIEWS=1 node play.mjs` for matching views, and `ROAD=1 node play.mjs` for a 3 km straight drive. FULL=1 requests a 1920 × 1080 viewport. GPU=1 requests software WebGPU. For the tested Linux NVIDIA configuration the prefix was `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json NATIVE=1 FULL=1`. These settings apply to a single test process. Check adapter output and browser errors before relying on any timings.
+
+## Czech streets
+
+Press M and choose Prague or Pardubice, then Drive here. Both featured city centres load offline street data, sloped terrain, footprint buildings, green space, water and local minimaps. Select a coordinate within 1.45 km on each axis of either anchor to start on a nearby mapped road. Each extract extends 1.68 km along each axis. The car stays within its road network. At the edge, turn back or choose another destination. The wider world retains generated roads. Ultra city detail is an additional checkbox in the pause menu. Select High first, then enable Ultra.
+
+The Blender road revision is in the source folder as Orbit-Drive-Road.blend. Preserve the original Orbit-Drive.blend. The separate collection adds the curved fascia over the existing assembly. The browser replaces the corresponding trim at runtime. See HANDOFF.md for tests and development instructions.

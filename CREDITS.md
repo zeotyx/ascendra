@@ -52,3 +52,7 @@ Natural Earth public domain map data. See [terms](https://www.naturalearthdata.c
 - [Venice Sunset](https://polyhaven.com/a/venice_sunset) HDR by Greg Zaal, used as an environment light and reflection source.
 
 Mapzen Terrain Tiles via AWS Open Data, Terrarium elevation encoding converted to signed integer metres and cropped. See the included TERRAIN-CREDITS.md for underlying sources and rights. Globe elevation uses zoom 2 and local data zoom 10. Heights are approximate and the datum can vary by source. Original Blender coachwork and custom grille generated for this project. Three.js MIT notice in THREE-LICENSE.txt.
+
+## Czech centre maps and landmarks
+
+Map geometry © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles. See [the database notice](public/maps/NOTICE.txt) and https://www.openstreetmap.org/copyright. The JSON databases including roof triangles are available in the game under /maps/ and licensed under ODbL 1.0. Their source is the OpenFreeMap 20261122_124456_pt vector tile set at zoom 14. Height grids use independent Terrarium tiles at zoom 12. See public/TERRAIN-CREDITS.md. Standalone landmark treatments are original approximations of the mapped shapes. References include the [City of Prague tower inventory](https://virtualni.praha.eu/towers/the-sitkovska-water-tower), [Czech heritage catalogue](https://pamatkovykatalog.cz/sitkovska-vodarenska-vez-14757850) and [Pardubice municipal trail guide](https://pardubice.eu/data/files/2d/ebc/bfd1553773733fd73c1453fe84b894389fa/mestska-naucna-stezka-cj.pdf#page=9).
