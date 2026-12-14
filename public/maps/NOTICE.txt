@@ -1,0 +1,6 @@
+Roads, footprints, water, land cover and transit points © OpenStreetMap contributors (ODbL 1.0).
+https://www.openstreetmap.org/copyright
+Via OpenFreeMap and OpenMapTiles https://openfreemap.org/ https://openmaptiles.org/
+The derived databases 0.json (Prague) and 4.json (Pardubice) are distributed under ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Independent 0.bin and 4.bin elevation grids from Mapzen Terrarium. See /TERRAIN-CREDITS.md.
