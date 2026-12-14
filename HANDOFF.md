@@ -12,6 +12,9 @@ node motion.mjs
 Choose unused output names. Staging now lives in .assembly/. The geometry is inferred from photographs and has open skin boundaries. Motion sampling checks hinge and tire travel, not full mesh intersections. The game uses public/body.json with car.ts. Blender retains the static assembly without the live canvas graphics.
 
 # Orbit Drive · Road GT model checkpoint
+## Mapped terrain and profiling
+Run `CHROMIUM=/usr/bin/chromium node profile.mjs` to time disposal and synchronous world generation. It uses two fixed paths of 12 shifts by 108 metres after initial generation. No drawing or vehicle simulation. The 16 ground patches are keyed by city, quality, moisture and 300 m coordinate. Tile geometry samples the same 4 m lattice with matching border normals. The camera may see the outer ground boundary sooner in one direction. Facades are still synchronous. Profile those and the traffic mesh before claiming smooth shifts.
+
 
 ## Cloud checkout
 

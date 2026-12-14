@@ -13,7 +13,7 @@ import {
   sin,
   time,
 } from "three/tsl";
-import { load, tileOrigin } from "./district";
+import { distress, load, tileOrigin } from "./district";
 
 function footprint(ctx, rings) {
   ctx.beginPath();
@@ -23,6 +23,31 @@ function footprint(ctx, rings) {
     ctx.closePath();
   }
   ctx.fill("evenodd");
+}
+const envelopes = new WeakMap<any, number[]>();
+function intersects(item, rings, x, z, half) {
+  let bounds = envelopes.get(item);
+  if (!bounds) {
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const line of rings)
+      for (const [u, v] of line) {
+        x0 = Math.min(x0, u);
+        z0 = Math.min(z0, v);
+        x1 = Math.max(x1, u);
+        z1 = Math.max(z1, v);
+      }
+    bounds = [x0, z0, x1, z1];
+    envelopes.set(item, bounds);
+  }
+  return (
+    bounds[0] <= x + half &&
+    bounds[1] <= z + half &&
+    bounds[2] >= x - half &&
+    bounds[3] >= z - half
+  );
 }
 function raster(data, x, z, span, n, mini = false) {
   const c = document.createElement("canvas");
@@ -39,7 +64,10 @@ function raster(data, x, z, span, n, mini = false) {
     ...(mini ? [[data.b, "#46525e"]] : []),
   ] as any) {
     ctx.fillStyle = color;
-    for (let [, ...rings] of items) footprint(ctx, rings);
+    for (const item of items) {
+      if (!mini && !intersects(item[1], [item[1]], x, z, span / 2)) continue;
+      footprint(ctx, item.slice(1));
+    }
   }
   ctx.lineJoin = ctx.lineCap = "round";
   for (let edge of [true, false]) {
@@ -51,6 +79,8 @@ function raster(data, x, z, span, n, mini = false) {
         ? "#000"
         : "#f00";
     for (let [w, , line] of data.r) {
+      if (!mini && !intersects(line, [line], x, z, span / 2 + w / 2 + 2))
+        continue;
       ctx.lineWidth = w + (edge ? (mini ? 1.5 : 3) : 0);
       ctx.beginPath();
       ctx.moveTo(line[0][0], line[0][1]);
@@ -60,15 +90,55 @@ function raster(data, x, z, span, n, mini = false) {
   }
   return c;
 }
+// A single active city owns the visible 4x4 grid. The 300 m boundaries
+// coincide with both the 20 m height samples and the 4 m terrain lattice.
+const groundTiles = new Map<string, ReturnType<typeof groundTile>>();
+export function releaseGround() {
+  for (const tile of groundTiles.values()) tile.dispose();
+  groundTiles.clear();
+}
 function terrain(net, group, cx, cz, wet, high) {
-  const size = 1200;
+  const keys = new Set<string>();
+  const x = Math.round(cx / 300),
+    z = Math.round(cz / 300);
+  for (let i = x - 2; i < x + 2; i++)
+    for (let j = z - 2; j < z + 2; j++) {
+      const u = i * 300 + 150,
+        v = j * 300 + 150;
+      const key = [net.data.lon, wet, high, i, j].join("/");
+      keys.add(key);
+      let tile = groundTiles.get(key);
+      if (!tile) {
+        tile = groundTile(net, u, v, wet, high);
+        groundTiles.set(key, tile);
+      }
+      tile.mesh.position.set(u - cx, 0, v - cz);
+      group.add(tile.mesh);
+    }
+  for (const [key, tile] of groundTiles)
+    if (!keys.has(key)) {
+      tile.dispose();
+      groundTiles.delete(key);
+    }
+}
+function groundTile(net, cx, cz, wet, high) {
+  const size = 300;
+  // Include adjacent texels for filtered reads at shared borders.
+  const pixels = high ? 2048 : 1024,
+    gutter = 8,
+    total = pixels + 2 * gutter;
   const mask = new T.CanvasTexture(
-    raster(net.data, cx, cz, size, high ? 8192 : 4096),
+    raster(net.data, cx, cz, (size * total) / pixels, total),
   );
   mask.anisotropy = 8;
   const m = new T.MeshStandardNodeMaterial();
   const coord = positionWorld.add(tileOrigin).xz,
-    weights = texture(mask, uv()),
+    weights = texture(
+      mask,
+      uv()
+        .mul(pixels / total)
+        .add(gutter / total),
+    ),
     a = weights.r,
     b = weights.g,
     w = weights.b;
@@ -80,26 +150,53 @@ function terrain(net, group, cx, cz, wet, high) {
     );
   }
   const wave = sin(coord.x.mul(3).add(coord.y.mul(7)).add(time)).mul(0.035);
-  const diffuse = sample("diff").rgb.mul(mix(1.38, wet ? 0.45 : 0.76, a));
+  // Shared world coordinates keep patches stable when the local origin moves.
+  const wear = texture(distress(), coord.div(22)).r;
+  const variation = texture(load("road", "diff"), coord.yx.mul(0.034)).r;
+  const deposit = variation.mul(1.7).add(0.82).clamp(0.84, 1.14);
+  const roadTint = wear.mul(deposit).mul(wet ? 0.49 : 0.79);
+  const diffuse = sample("diff").rgb.mul(mix(wet ? 0.91 : 1.38, roadTint, a));
   m.colorNode = mix(
     mix(diffuse, diffuse.mul(vec3(0.24, 0.43, 0.105)), b),
     vec3(0.029, 0.095, 0.113).add(wave),
     w,
   );
   const arm = sample("arm");
-  m.roughnessNode = mix(arm.g.mul(wet ? 0.42 : 1), 0.16, w);
+  const rough = wet
+    ? arm.g.mul(mix(0.68, variation.mul(2.4).add(0.14), a)).clamp(0.105, 0.86)
+    : arm.g;
+  m.roughnessNode = mix(rough, 0.16, w);
   m.metalnessNode = w.mul(0.46);
   m.normalNode = normalMap(sample("normal"), vec2(0.73, 0.73));
   m.aoNode = arm.r.pow(1.6);
-  const g = new T.PlaneGeometry(size, size, 300, 300).rotateX(-Math.PI / 2);
+  const g = new T.PlaneGeometry(size, size, 75, 75).rotateX(-Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++)
     pos.setY(i, net.height(cx + pos.getX(i), cz + pos.getZ(i)));
-  g.computeVertexNormals();
+  // Sample outside the tile as well so normals agree at shared vertices.
+  const normal = g.attributes.normal;
+  const n = new T.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const x = cx + pos.getX(i),
+      z = cz + pos.getZ(i);
+    n.set(
+      net.height(x - 4, z) - net.height(x + 4, z),
+      8,
+      net.height(x, z - 4) - net.height(x, z + 4),
+    ).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
   let mesh = new T.Mesh(g, m);
   mesh.receiveShadow = true;
-  group.add(mesh);
-  return () => mask.dispose();
+  mesh.userData.reusable = true;
+  return {
+    mesh,
+    dispose() {
+      mask.dispose();
+      g.dispose();
+      m.dispose();
+    },
+  };
 }
 const atlases = new Map();
 function facade(night) {
@@ -168,30 +265,56 @@ function facade(night) {
   atlases.set(night, t);
   return t;
 }
-function geometry(group, mat) {
-  const pos = [],
-    uvs = [],
-    cols = [];
+// Accumulate position, UV and color in one typed buffer. Growing JS number
+// arrays and copying three times per material was costly at origin shifts.
+function geometry(group, mat, quads = false) {
+  let data = new Float32Array(8192),
+    offset = 0;
   function point(x, y, z, u, v, c) {
-    pos.push(x, y, z);
-    uvs.push(u, v);
-    cols.push(c.r, c.g, c.b);
+    if (offset === data.length) {
+      const larger = new Float32Array(data.length * 2);
+      larger.set(data);
+      data = larger;
+    }
+    data[offset++] = x;
+    data[offset++] = y;
+    data[offset++] = z;
+    data[offset++] = u;
+    data[offset++] = v;
+    data[offset++] = c.r;
+    data[offset++] = c.g;
+    data[offset++] = c.b;
   }
   function finish() {
-    if (!pos.length) {
+    if (!offset) {
       mat.dispose();
       return;
     }
-    let g = new T.BufferGeometry();
-    for (let [attr, array, n] of [
-      ["position", pos, 3],
-      ["uv", uvs, 2],
-      ["color", cols, 3],
-    ] as any)
-      g.setAttribute(attr, new T.Float32BufferAttribute(array, n));
+    const g = new T.BufferGeometry();
+    const buffer = new T.InterleavedBuffer(data.slice(0, offset), 8);
+    g.setAttribute("position", new T.InterleavedBufferAttribute(buffer, 3, 0));
+    g.setAttribute("uv", new T.InterleavedBufferAttribute(buffer, 2, 3));
+    g.setAttribute("color", new T.InterleavedBufferAttribute(buffer, 3, 5));
+    if (quads) {
+      const vertices = offset / 8;
+      const idx =
+        vertices < 65536
+          ? new Uint16Array(vertices * 1.5)
+          : new Uint32Array(vertices * 1.5);
+      for (let i = 0, k = 0; i < vertices; i += 4) {
+        idx[k++] = i;
+        idx[k++] = i + 1;
+        idx[k++] = i + 2;
+        idx[k++] = i;
+        idx[k++] = i + 2;
+        idx[k++] = i + 3;
+      }
+      g.setIndex(new T.BufferAttribute(idx, 1));
+    }
     g.computeVertexNormals();
-    let mesh = new T.Mesh(g, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
+    const mesh = new T.Mesh(g, mat);
+    mesh.castShadow = !mat.transparent;
+    mesh.receiveShadow = true;
     group.add(mesh);
   }
   return { point, finish };
@@ -199,7 +322,7 @@ function geometry(group, mat) {
 export function town(net, group, cx, cz, add, tree, night, wet, high) {
   const { data, height, valid } = net;
   net.mini ??= raster(data, 0, 0, 3400, 4096, true);
-  let release = terrain(net, group, cx, cz, wet, high);
+  terrain(net, group, cx, cz, wet, high);
   const stone = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -217,7 +340,11 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
       roughness: 0.31,
     }),
   );
-  const frontage = bays(group, geometry, night);
+  const frontage = bays(
+    group,
+    (group, mat) => geometry(group, mat, true),
+    night,
+  );
   const wall = geometry(
     group,
     new T.MeshStandardMaterial({
@@ -751,5 +878,5 @@ export function town(net, group, cx, cz, add, tree, night, wet, high) {
   }
   stone.finish();
   steel.finish();
-  return { release, mini: net.mini, tick: traffic(net, group, cx, cz) };
+  return { mini: net.mini, tick: traffic(net, group, cx, cz) };
 }

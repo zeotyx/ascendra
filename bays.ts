@@ -123,8 +123,9 @@ export function bays(group, geometry, night) {
       entry = Math.floor(n / 2);
     function quad(target, col, A, B, C, D, sign = -1) {
       let rgb = tint(col);
-      for (const i of [0, 1, 2, 0, 2, 3]) {
-        let [t, y, d] = [A, B, C, D][i];
+      const corners = [A, B, C, D];
+      for (let i = 0; i < 4; i++) {
+        let [t, y, d] = corners[i];
         target.point(
           x + t * a - b * d * side,
           y,

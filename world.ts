@@ -1,5 +1,5 @@
 import { cityFor } from "./network.mjs";
-import { town } from "./town";
+import { releaseGround, town } from "./town";
 import { localRelief } from "./relief";
 import { tileOrigin, surfaceMaterial, frontage, roadside } from "./district";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -327,6 +327,7 @@ export function world(
   if (net) {
     mapped = town(net, group, cx, cz, add, tree, night, wet, high);
   } else {
+    releaseGround();
     for (let side of water ? [1, -1] : [1]) {
       let start = water ? (side == 1 ? -8 : -span + 8) : cx - 2000;
       add(start + side * 2000, -0.52, cz, 4000, 1, 4000, ground);
@@ -1094,7 +1095,6 @@ export function world(
         }
       : {}),
     dispose() {
-      mapped?.release();
       scene.remove(group);
       let resources = new Set<any>();
       group.children.forEach((o: any) => {

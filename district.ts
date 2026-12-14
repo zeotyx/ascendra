@@ -24,7 +24,8 @@ export function load(kind, slot) {
   return textures.get(url);
 }
 let wear: T.CanvasTexture;
-function distress() {
+export function distress() {
+  if (wear) return wear;
   let canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1024;
   let c = canvas.getContext("2d");
@@ -60,6 +61,7 @@ function distress() {
   let t = new T.CanvasTexture(canvas);
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.anisotropy = 8;
+  wear = t;
   return t;
 }
 export function surfaceMaterial(m, kind, cx, cz, wet) {

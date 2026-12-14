@@ -277,8 +277,11 @@
   ><br /><label><input type="checkbox" id="stable" checked />Level camera</label
   ><br /><label><input id="cap" type="checkbox" />30 fps</label>
   <label><input type="checkbox" id="perf" />Stats</label><br />
-  <button id="balanced">Balanced</button>
-  <label><input id="ultra" type="checkbox">Ultra city detail</label><button id="detail">High detail</button>
+  <div role="group" aria-label="Graphics presets" style="display:flex;flex-wrap:wrap;gap:4px;margin:12px 0">
+    <button id="low">Low</button><button id="balanced">Balanced</button>
+    <button id="detail">High</button><button id="maximum">Ultra</button>
+  </div>
+  <label><input id="ultra" type="checkbox">Ultra city detail</label>
   <hr />
   <button id="resume">Resume　 Esc</button>
 </article>

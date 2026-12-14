@@ -426,7 +426,7 @@ async function start() {
   function rebuild() {
     let h = +$("hour").value;
     wet = $("weather").value == "Rain";
-    night = h < 6 || h >= 19;
+
     let a = (h - 12) * 15 * D,
       phi = loc.lat * D;
     dir.value
@@ -436,6 +436,12 @@ async function start() {
         0.94 * Math.sin(phi) * Math.cos(a) - 0.34 * Math.cos(phi),
       )
       .normalize();
+    // July declination matches the orbital light. Twilight follows the
+    // local solar elevation even in high-latitude locations.
+    const altitude = dir.value.y;
+    const daylight = T.MathUtils.smoothstep(altitude, -0.13, 0.19);
+    const sunset = 1 - T.MathUtils.smoothstep(Math.abs(altitude), 0.015, 0.32);
+    night = altitude < 0.035;
     solar.position.copy(point(20, loc.lon - (h - 12) * 15));
     orbitSun.value.copy(solar.position);
     let nightPoints = places
@@ -448,18 +454,27 @@ async function start() {
     dots.needsUpdate = true;
     cities.setDrawRange(0, nightPoints.length);
     let dull = $("weather").value != "Clear";
-    airLight.value = night ? 0.02 : dull ? 0.6 : 1;
-    haze.value = dull ? 0.16 : 0.52;
-    brightness.value = night ? 0.036 : dull ? 0.58 : 1.04;
-    zen.value.setHex(night ? 0x06102a : dull ? 0x627385 : 0x0d4c96);
-    horizon.value.setHex(night ? 0x263354 : dull ? 0xd4d8de : 0xdde8ef);
+    airLight.value = 0.025 + daylight * (dull ? 0.55 : 0.975);
+    haze.value = dull ? 0.16 : 0.565;
+    brightness.value = 0.029 + daylight * (dull ? 0.56 : 0.96);
+    zen.value
+      .setHex(0x06102a)
+      .lerp(new T.Color(dull ? 0x627385 : 0x165ca2), daylight);
+    horizon.value
+      .setHex(0x223050)
+      .lerp(new T.Color(dull ? 0xc3cbd2 : 0xbed6ea), daylight)
+      .lerp(new T.Color(0xf19a69), sunset * (dull ? 0.12 : 0.48));
     scene.fog = new T.FogExp2(
       horizon.value,
       wet ? 0.004 : loc.kind == 3 ? 0.00081 : 0.00121,
     );
-    skyLight.intensity = night ? 0.48 : dull ? 1.95 : 1.26;
-    sun.intensity = night ? 0.08 : dull ? 0.74 : 4.12;
-    scene.environmentIntensity = night ? 0.18 : 0.63;
+    skyLight.intensity = 0.42 + daylight * (dull ? 1.48 : 0.74);
+    sun.color
+      .setHex(0xffad6b)
+      .lerp(new T.Color(0xfff2db), T.MathUtils.smoothstep(altitude, 0, 0.67));
+    sun.intensity =
+      (dull ? 0.74 : 4.12) * T.MathUtils.smoothstep(altitude, -0.01, 0.34);
+    scene.environmentIntensity = 0.17 + daylight * (dull ? 0.32 : 0.41);
     refreshLand();
   }
   function snap(metres: number) {
@@ -568,8 +583,8 @@ async function start() {
       c.updateProjectionMatrix();
     }
   }
-  function preset(scale, reflect, cap) {
-    $("ultra").checked = false;
+  function preset(scale, reflect, cap, ultra = false) {
+    $("ultra").checked = ultra;
     $("res").value = scale;
     $("reflect").checked = reflect;
     $("cap").checked = cap;
@@ -581,6 +596,8 @@ async function start() {
     rebuild();
     saveOptions();
   };
+  $("low").onclick = () => preset(0.5, false, true);
+  $("maximum").onclick = () => preset(1.5, true, false, true);
   $("balanced").onclick = () => preset(0.75, false, true);
   $("detail").onclick = () => preset(1, true, false);
   onresize = resize;

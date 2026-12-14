@@ -27,3 +27,5 @@ Additional tests with the launcher running include `TRAVEL=1 node play.mjs` for 
 Press M and choose Prague or Pardubice, then Drive here. Both featured city centres load offline street data, sloped terrain, footprint buildings, green space, water and local minimaps. Select a coordinate within 1.45 km on each axis of either anchor to start on a nearby mapped road. Each extract extends 1.68 km along each axis. The car stays within its road network. At the edge, turn back or choose another destination. The wider world retains generated roads. Ultra city detail is an additional checkbox in the pause menu. Select High first, then enable Ultra.
 
 The overnight branch adds Overnight.blend and Overnight.glb. See HANDOFF.md for regeneration and DEVELOPMENT_BACKLOG.md for status.
+
+Graphics presets in Esc include Low (50%, 30 fps), Balanced (75%, 30 fps), High (100%, reflections), Ultra (150%, reflections and dense city meshes). You can adjust them individually.
